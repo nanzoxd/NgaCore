@@ -157,6 +157,9 @@ permissions:
   smpcore.chat.bypass:
     description: Skip cooldown, duplicate, word, caps and link filters.
     default: false
+  smpcore.bypass.waterfight:
+    description: Never withered for fighting in water.
+    default: false
   smpcore.bypass.combat:
     description: Never combat tagged, no command blocking, no logout penalty, safe zones don't stop you.
     default: false

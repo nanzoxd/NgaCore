@@ -49,6 +49,9 @@ public final class BanAnimation {
         double height = Math.max(4, plugin.getConfig().getDouble("tempban.animation.height", 12));
         float scale = (float) Math.max(2, plugin.getConfig().getDouble("tempban.animation.scale", 5));
         int windup = Math.max(0, plugin.getConfig().getInt("tempban.animation.windup-ticks", 14));
+        // how fast the mace drops: blocks per tick at most, and how quickly it speeds up
+        final double maxFall = Math.max(0.3, plugin.getConfig().getDouble("tempban.animation.fall-speed", 1.5));
+        final double fallAccel = Math.max(0.03, plugin.getConfig().getDouble("tempban.animation.fall-accel", 0.14));
         World w = p.getWorld();
         // the mace comes in from in front of the player and slants down onto their head, so they see its face
         double lead = Math.max(0, plugin.getConfig().getDouble("tempban.animation.lead", 5));
@@ -112,7 +115,7 @@ public final class BanAnimation {
                     return;
                 }
                 if (!hit) {
-                    speed = Math.min(3.2, speed + 0.45);
+                    speed = Math.min(maxFall, speed + fallAccel);
                     double y = Math.max(impactY, cur.getY() - speed);
                     offNow = topY > impactY ? lead * Math.max(0, Math.min(1, (y - impactY) / (topY - impactY))) : 0;
                     Location next = new Location(w, pl.getX() + dir.getX() * offNow, y, pl.getZ() + dir.getZ() * offNow, yaw, 0);

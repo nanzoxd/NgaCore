@@ -110,6 +110,7 @@ combat:
     kill: true                   # kill the player (items drop)
     broadcast: true
     exempt-kick: true            # staff kicks are not punished
+  block-spawn-warp: true         # /spawn, /warp and the /warps menu are refused while tagged (also cancels a countdown)
   safe-zone:
     enabled: true
     spawn-radius: 25             # blocks around /spawn that are safe (0 = off). Set with /smp safezone spawn <radius>
@@ -147,6 +148,7 @@ combat:
     command: "<#FF5555>/<command></#FF5555> <#9babc7>is blocked in combat.</#9babc7> <#FFAA33><time>s</#FFAA33> <#9babc7>left."
     logout: "<#FF5555><player></#FF5555> <#9babc7>logged out in</#9babc7> <#850120>combat</#850120><#9babc7>."
     safe-entry: "<#9babc7>The safe zone is <#FF5555>closed</#FF5555> <#9babc7>while you are in combat.</#9babc7> <#FFAA33><time>s</#FFAA33> <#9babc7>left."
+    spawn-blocked: "<#9babc7>You can't teleport while in <#850120>combat</#850120><#9babc7>.</#9babc7> <#FFAA33><time>s</#FFAA33> <#9babc7>left.</#9babc7>"
     safe-pvp: "<#9babc7>PvP is <#FF5555>off</#FF5555> <#9babc7>in the safe zone."
 
 # ── Grace (switch in /smp -> PVP -> Grace) ───────────────────
@@ -259,6 +261,8 @@ tempban:
     kick-delay-ticks: 30        # wait after the slam before the kick screen
     ground-radius: 6            # ground blocks within this many blocks jump when the mace lands (0 = off)
     sound-radius: 24            # only players this close hear the animation sounds
+    fall-speed: 1.5             # top speed of the falling mace, blocks per tick (lower = slower, old value was 3.2)
+    fall-accel: 0.14            # how fast it speeds up (old value was 0.45)
   # Kick / login screen. Placeholders: <reason> <remaining> <expires> <duration> <staff> <appeal>
   # <remaining> is calculated when the player joins or is kicked, so it is always the time left.
   screen:
@@ -286,7 +290,8 @@ chat:
   enabled: true
   format:
     enabled: true
-    text: "<#9babc7><player> <#cdd5e3>› <#cdd5e3><message>"
+    # <phead> = player head (1.21.9+), <player> = name, <message> = text
+    text: "<phead><gray><player> : <white><message>"
   cooldown: { enabled: true, seconds: 2.0 }
   duplicate: { enabled: true }
   caps: { enabled: true, min-length: 8, max-percent: 70 }
@@ -294,7 +299,9 @@ chat:
   blocked-words: { enabled: true, action: CENSOR, words: [] }   # action: CANCEL or CENSOR
   mentions: { enabled: true, window-seconds: 60 }
   private-messages: { enabled: true }
-  join-leave: { enabled: true }
+  join-leave: { enabled: true, style: BRACKET }   # style: BRACKET = [+] / [-]   ARROW = → / ←
+  # Player head next to names. Needs a Minecraft 1.21.9+ server AND client (older clients just see no head).
+  heads: { enabled: true, deaths: true }
   death-messages: { enabled: true, combat-window-seconds: 10, kill-icon: "⚔" }
   hide-advancements: true
   messages:
@@ -307,13 +314,26 @@ chat:
     pm-nobody: "<#9babc7>Nobody to reply to."
     pm-sent: "<#850120>[MSG] <#cdd5e3>you <#9babc7>→ <#55B8FF><target><#9babc7>: <#cdd5e3><message>"
     pm-received: "<#850120>[MSG] <#55B8FF><sender> <#9babc7>→ <#cdd5e3>you<#9babc7>: <#cdd5e3><message>"
-    join: "<#55FF7F>→ <#cdd5e3><player> <#9babc7>joined"
-    leave: "<#FF5555>← <#cdd5e3><player> <#9babc7>left"
+    join: "<#55FF7F>→ <phead><#cdd5e3><player> <#9babc7>joined"
+    leave: "<#FF5555>← <phead><#cdd5e3><player> <#9babc7>left"
+    join-bracket: "<#55FF7F>[+] <phead><gray><player>"
+    leave-bracket: "<#FF5555>[-] <phead><gray><player>"
   sounds:
     mention:         { sound: "block.note_block.chime", volume: 1.0, pitch: 1.6 }
     private-message: { sound: "block.note_block.bell",  volume: 1.0, pitch: 1.4 }
     pm-sent:         { sound: "block.note_block.bell",  volume: 0.4, pitch: 1.9 }
     blocked:         { sound: "block.vault.insert_item_fail", volume: 1.0, pitch: 1.0 }
+
+# ── Anti water fight ──────────────────────────────────────────
+# In combat and in water longer than <seconds>: Wither + a warning. A bucket use (water MLG, escape) gives a grace
+# period, and players in boats are ignored. Bypass permission: smpcore.bypass.waterfight
+anti-water-fight:
+  enabled: true
+  seconds: 5
+  bucket-grace-seconds: 15
+  wither-level: 2               # 1 = Wither I, 2 = Wither II
+  wither-seconds: 4
+  message: "<#FF5555>Water fighting is banned.</#FF5555> <#9babc7>Get out of the water."
 
 # ── Announcements ─────────────────────────────────────────────
 # /announce <message>  animated title + message under it + chat line + title sounds

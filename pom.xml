@@ -4,7 +4,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>me.smpcore</groupId>
   <artifactId>SMPCore</artifactId>
-  <version>1.5.1</version>
+  <version>1.6.0</version>
   <packaging>jar</packaging>
 
   <properties>
@@ -27,7 +27,7 @@
     <dependency>
       <groupId>io.papermc.paper</groupId>
       <artifactId>paper-api</artifactId>
-      <version>1.21.8-R0.1-SNAPSHOT</version>
+      <version>1.21.10-R0.1-SNAPSHOT</version>
       <scope>provided</scope>
     </dependency>
     <!-- optional: only used by the Anti Health Indicator feature, SMPCore runs without it -->

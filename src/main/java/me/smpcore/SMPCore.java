@@ -54,6 +54,7 @@ public final class SMPCore extends JavaPlugin {
     public XaeroModule xaero;
     public me.smpcore.module.CombatModule combat;
     public me.smpcore.module.AnnounceModule announce;
+    public me.smpcore.module.AntiWaterFightModule antiWater;
 
     @Override
     public void onEnable() {
@@ -63,6 +64,7 @@ public final class SMPCore extends JavaPlugin {
         migrateBanScreen();
         migrateCombatMessages();
         migrateNetheriteBan();
+        migrateChatFormat();
         Msg.init(this);
 
         prompts = new PromptManager(this);
@@ -113,6 +115,8 @@ public final class SMPCore extends JavaPlugin {
         pm.registerEvents(xaero, this);
         combat = new me.smpcore.module.CombatModule(this);
         pm.registerEvents(combat, this);
+        antiWater = new me.smpcore.module.AntiWaterFightModule(this);
+        pm.registerEvents(antiWater, this);
         pm.registerEvents(new DamageLimiterModule(this), this);
         pm.registerEvents(new CooldownModule(this), this);
         pm.registerEvents(new DimensionModule(this), this);
@@ -164,6 +168,18 @@ public final class SMPCore extends JavaPlugin {
             if (def != null) c.set("combat.messages." + k, def);
         }
         c.set("combat.messages-version", 3);
+        saveConfig();
+    }
+
+    /** 1.6.0: the chat format becomes "[head] name : message" (gray name, white message). Replaces the old default once. */
+    private void migrateChatFormat() {
+        var c = getConfig();
+        if (c.getInt("chat.format-version", 1) >= 2 || getConfig().getDefaults() == null) return;
+        String old = c.getString("chat.format.text", "");
+        if (old.equals("<#9babc7><player> <#cdd5e3>› <#cdd5e3><message>") || old.isBlank()) {
+            c.set("chat.format.text", getConfig().getDefaults().getString("chat.format.text"));
+        }
+        c.set("chat.format-version", 2);
         saveConfig();
     }
 

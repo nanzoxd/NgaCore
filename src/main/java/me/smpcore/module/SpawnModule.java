@@ -109,6 +109,11 @@ public final class SpawnModule implements Listener {
     /** Teleports after the configured wait. label is shown in the messages, e.g. "spawn" or "warp Mines". */
     public void teleport(Player p, Location dest, String label) {
         cancel(p, false);
+        // The /warps menu and /spawn used to ignore combat unless the command happened to be in the blocked list
+        if (plugin.combat != null && plugin.combat.blocksTeleport(p)) {
+            plugin.combat.tellTeleportBlocked(p);
+            return;
+        }
         int wait = delay();
         if (wait <= 0 || p.hasPermission("smpcore.spawn.bypass")) {
             go(p, dest, label);
@@ -122,6 +127,12 @@ public final class SpawnModule implements Listener {
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!p.isOnline()) {
                 cancel(p, false);
+                return;
+            }
+            // tagged during the countdown (a bow hit, a pearl...): the teleport is cancelled
+            if (plugin.combat != null && plugin.combat.blocksTeleport(p)) {
+                cancel(p, false);
+                plugin.combat.tellTeleportBlocked(p);
                 return;
             }
             if (left[0] <= 0) {

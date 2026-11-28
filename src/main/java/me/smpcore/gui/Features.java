@@ -93,6 +93,7 @@ public final class Features {
                 new Feature(Category.PVP, Material.IRON_SWORD, "Combat", "Combat timer, command blocking, safe zone.", "combat.enabled",
                         (p, back) -> Menus.combat(plugin, p, back).open())
                         .hint("/smp combat seconds <n>|Combat time (default 20)", "/smp safezone add <name> <radius>|Safe zone where you stand"),
+                new Feature(Category.PVP, Material.WATER_BUCKET, "Anti Water Fight", "Wither if you fight in water for 5s (buckets are fine).", "anti-water-fight.enabled", null),
                 sw(Category.PVP, Material.DIAMOND_SWORD, "Disable PvP", "No damage between players.", "pvp-off"),
                 sw(Category.PVP, Material.LEATHER_CHESTPLATE, "Naked Protection", "Players with no armor can't be hit by players.", "naked-protection"),
                 new Feature(Category.PVP, Material.CLOCK, "Grace", "Resistance IV, Saturation and a 30:00 clock.", "grace.enabled",

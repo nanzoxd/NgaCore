@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import me.smpcore.SMPCore;
+import me.smpcore.util.Heads;
 import me.smpcore.util.Msg;
 import me.smpcore.util.Theme;
 import net.kyori.adventure.text.Component;
@@ -21,9 +22,12 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -35,7 +39,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 /** Chat moderation: cooldown, duplicates, filters, mentions, private messages, join/leave and death messages. */
 public final class ChatModule implements Listener {
-    private record Hit(UUID attacker, String name, long time) {}
+    private record Hit(UUID attacker, String name, long time, ItemStack weapon) {}
 
     private static final Pattern MENTION = Pattern.compile("@(\\w{1,16})");
     private static final Pattern LINK = Pattern.compile(
@@ -64,7 +68,9 @@ public final class ChatModule implements Listener {
     }
 
     private String text(String key) {
-        return c().getString("chat.messages." + key, "");
+        // no explicit default: keys missing from an older saved config.yml (like join-bracket) use the built-in text
+        String v = c().getString("chat.messages." + key);
+        return v == null ? "" : v;
     }
 
     private void cleanup() {
@@ -180,10 +186,18 @@ public final class ChatModule implements Listener {
         e.message(msg);
 
         if (c().getBoolean("chat.format.enabled", true)) {
-            String fmt = c().getString("chat.format.text", "<player> › <message>");
+            String fmt = c().getString("chat.format.text", "<phead><gray><player> : <white><message>");
             e.renderer((source, name, message, viewer) -> Theme.MM.deserialize(fmt,
-                    TagResolver.resolver(Placeholder.component("player", name), Placeholder.component("message", message))));
+                    TagResolver.resolver(
+                            Placeholder.component("phead", head(source)),
+                            Placeholder.unparsed("player", source.getName()),
+                            Placeholder.component("message", message))));
         }
+    }
+
+    /** Player head sprite (with a trailing space) for chat text, empty if heads are off or unsupported. */
+    private Component head(Player p) {
+        return c().getBoolean("chat.heads.enabled", true) ? Heads.of(p.getUniqueId()) : Component.empty();
     }
 
     // ---------------------------------------------------------------- private messages
@@ -222,7 +236,7 @@ public final class ChatModule implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         combat.remove(e.getPlayer().getUniqueId());
         if (on("chat.join-leave.enabled")) {
-            e.joinMessage(Theme.MM.deserialize(text("join"), Placeholder.unparsed("player", e.getPlayer().getName())));
+            e.joinMessage(Theme.MM.deserialize(text(joinLeaveKey("join")), joinLeaveResolver(e.getPlayer())));
         }
     }
 
@@ -237,8 +251,19 @@ public final class ChatModule implements Listener {
         combat.remove(id);
         lastHit.remove(id);
         if (on("chat.join-leave.enabled")) {
-            e.quitMessage(Theme.MM.deserialize(text("leave"), Placeholder.unparsed("player", e.getPlayer().getName())));
+            e.quitMessage(Theme.MM.deserialize(text(joinLeaveKey("leave")), joinLeaveResolver(e.getPlayer())));
         }
+    }
+
+    /** chat.join-leave.style: BRACKET ([+] / [-]) or ARROW (→ / ←). */
+    private String joinLeaveKey(String base) {
+        String style = c().getString("chat.join-leave.style", "BRACKET");
+        return "ARROW".equalsIgnoreCase(style) ? base : base + "-bracket";
+    }
+
+    private TagResolver joinLeaveResolver(Player p) {
+        return TagResolver.resolver(Placeholder.unparsed("player", p.getName()),
+                Placeholder.component("phead", head(p)));
     }
 
     @EventHandler
@@ -260,10 +285,29 @@ public final class ChatModule implements Listener {
             if (d instanceof Player attacker && !attacker.equals(e.getEntity())) {
                 combat.computeIfAbsent(attacker.getUniqueId(), k -> new double[2])[0] += dmg;
                 if (e.getEntity() instanceof Player victim) {
-                    lastHit.put(victim.getUniqueId(), new Hit(attacker.getUniqueId(), attacker.getName(), System.currentTimeMillis()));
+                    lastHit.put(victim.getUniqueId(), new Hit(attacker.getUniqueId(), attacker.getName(), System.currentTimeMillis(), weaponOf(be.getDamager())));
                 }
             }
         }
+    }
+
+    /** The item that did the damage: the bow or trident for projectiles, otherwise what the attacker holds. Null for fists. */
+    private static ItemStack weaponOf(Entity damager) {
+        ItemStack it = null;
+        if (damager instanceof AbstractArrow arrow) it = arrow.getWeapon();
+        if (it == null && damager instanceof Projectile pr && pr.getShooter() instanceof LivingEntity le) it = held(le);
+        if (it == null && damager instanceof LivingEntity le) it = held(le);
+        return it == null || it.getType().isAir() ? null : it.clone();
+    }
+
+    private static ItemStack held(LivingEntity le) {
+        return le.getEquipment() == null ? null : le.getEquipment().getItemInMainHand();
+    }
+
+    /** " using [Sword Name]" with the item's hover, like vanilla. Empty when there is no weapon. */
+    private static Component using(ItemStack weapon) {
+        if (weapon == null) return Component.empty();
+        return Component.text().append(gray(" using ")).append(weapon.displayName()).build();
     }
 
     private Component stats(Player p) {
@@ -279,7 +323,8 @@ public final class ChatModule implements Listener {
     }
 
     private Component name(Player p, String hex) {
-        return Component.text(p.getName(), TextColor.fromHexString(hex)).hoverEvent(HoverEvent.showText(stats(p)));
+        Component n = Component.text(p.getName(), TextColor.fromHexString(hex)).hoverEvent(HoverEvent.showText(stats(p)));
+        return c().getBoolean("chat.heads.deaths", true) ? Component.text().append(head(p)).append(n).build() : n;
     }
 
     private static Component gray(String s) {
@@ -299,22 +344,27 @@ public final class ChatModule implements Listener {
         Player killer = v.getKiller();
         String mob = null;
         boolean recent = false;
+        ItemStack weapon = null;
 
         if (killer == null && last instanceof EntityDamageByEntityEvent be) {
             Entity d = be.getDamager();
             if (d instanceof Projectile pr && pr.getShooter() instanceof Entity s) d = s;
             if (d instanceof Player pl && !pl.equals(v)) killer = pl;
             else if (!(d instanceof Player)) mob = Theme.pretty(d.getType().getKey().getKey()).toLowerCase();
+            weapon = weaponOf(be.getDamager());
         }
         String killerName = killer == null ? null : killer.getName();
+        Hit h = lastHit.get(v.getUniqueId());
         if (killer == null) {
-            Hit h = lastHit.get(v.getUniqueId());
             if (h != null && System.currentTimeMillis() - h.time() <= window) {
                 recent = true;
                 killer = Bukkit.getPlayer(h.attacker());
                 killerName = h.name();
                 mob = null;
+                weapon = h.weapon();   // they fell or burned: show what hit them last
             }
+        } else if (weapon == null && h != null && h.attacker().equals(killer.getUniqueId())) {
+            weapon = h.weapon();
         }
 
         Component icon = Component.text(c().getString("chat.death-messages.kill-icon", "⚔") + " ",
@@ -325,9 +375,10 @@ public final class ChatModule implements Listener {
                     : Component.text(killerName, TextColor.fromHexString(Theme.ORANGE));
             boolean doomed = recent && (cause.equals("FALL") || cause.equals("VOID"));
             result = Component.text().append(icon).append(name(v, Theme.BLUE))
-                    .append(gray(doomed ? " was doomed to fall by " : " was slain by ")).append(kn).build();
+                    .append(gray(doomed ? " was doomed to fall by " : " was slain by ")).append(kn)
+                    .append(using(weapon)).build();
         } else if (mob != null) {
-            result = Component.text().append(name(v, Theme.RED)).append(gray(" was killed by " + mob)).build();
+            result = Component.text().append(name(v, Theme.RED)).append(gray(" was killed by " + mob)).append(using(weapon)).build();
         } else {
             result = Component.text().append(name(v, Theme.RED)).append(gray(" " + causeText(cause))).build();
         }

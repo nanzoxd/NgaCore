@@ -21,6 +21,7 @@ import org.bukkit.command.Command;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -32,7 +33,9 @@ import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.vehicle.VehicleMoveEvent;
 import net.kyori.adventure.title.Title;
 import org.bukkit.util.Vector;
 
@@ -48,7 +51,10 @@ public final class CombatModule implements Listener {
     private final SMPCore plugin;
     private final Map<UUID, Long> until = new ConcurrentHashMap<>();   // combat end, epoch millis
     private final Set<UUID> kicked = ConcurrentHashMap.newKeySet();
-    private final Map<UUID, Long> lastWarn = new HashMap<>();
+    private final Map<UUID, Long> lastWarn = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> opponent = new ConcurrentHashMap<>();   // who each tagged player is fighting
+    private volatile List<Location> warpSpots = List.of();
+    private volatile long warpSpotsAt;
     private volatile List<Zone> zones = List.of();
     private final Map<UUID, Boolean> zoneState = new ConcurrentHashMap<>();   // last known "in a safe zone" per player
     private WorldGuardHook wg;
@@ -83,7 +89,9 @@ public final class CombatModule implements Listener {
     }
 
     private String msg(String key) {
-        return c().getString("combat.messages." + key, "");
+        // no explicit default: that way a key missing from an older saved config falls back to the built-in one
+        String v = c().getString("combat.messages." + key);
+        return v == null ? "" : v;
     }
 
     private boolean bypass(Player p) {
@@ -119,7 +127,8 @@ public final class CombatModule implements Listener {
     }
 
     public void tag(Player p) {
-        if (!enabled() || bypass(p)) return;
+        if (!enabled() || bypass(p) || p.isDead() || p.hasMetadata("NPC")
+                || p.getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
         boolean fresh = !inCombat(p);
         until.put(p.getUniqueId(), System.currentTimeMillis() + millis());
         if (fresh) {
@@ -130,7 +139,27 @@ public final class CombatModule implements Listener {
     }
 
     public void clear(Player p, boolean tell) {
+        opponent.remove(p.getUniqueId());
         if (until.remove(p.getUniqueId()) != null && tell) end(p);
+    }
+
+    /** Ends the tag of whoever was fighting this player, but only if they were fighting them (not a third player). */
+    private void freeOpponent(UUID id) {
+        UUID o = opponent.remove(id);
+        if (o == null || !id.equals(opponent.get(o))) return;
+        opponent.remove(o);
+        Player op = Bukkit.getPlayer(o);
+        if (op != null && op.isOnline()) clear(op, true);
+    }
+
+    /** True when spawn/warp teleports must be refused right now (used by SpawnModule and the /warps menu). */
+    public boolean blocksTeleport(Player p) {
+        return enabled() && c().getBoolean("combat.block-spawn-warp", true) && inCombat(p) && !bypass(p);
+    }
+
+    public void tellTeleportBlocked(Player p) {
+        Msg.send(p, msg("spawn-blocked").replace("<time>", String.valueOf(secondsLeft(p))));
+        Msg.sound(p, "block.vault.insert_item_fail", 0.8f, 1.0f);
     }
 
     public void clearAll() {
@@ -165,6 +194,7 @@ public final class CombatModule implements Listener {
             }
             if (now >= en.getValue()) {
                 it.remove();
+                opponent.remove(p.getUniqueId());
                 end(p);
                 continue;
             }
@@ -193,9 +223,13 @@ public final class CombatModule implements Listener {
     public void onHit(EntityDamageByEntityEvent e) {
         if (!enabled() || !(e.getEntity() instanceof Player v)) return;
         Player a = Combat.attacker(e);
-        if (a == null || a.equals(v)) return;
+        if (a == null || a.equals(v) || a.hasMetadata("NPC") || v.hasMetadata("NPC")) return;
         tag(a);
         tag(v);
+        if (inCombat(a) && inCombat(v)) {
+            opponent.put(a.getUniqueId(), v.getUniqueId());
+            opponent.put(v.getUniqueId(), a.getUniqueId());
+        }
     }
 
     // ---------------------------------------------------------------- command blocking
@@ -213,10 +247,13 @@ public final class CombatModule implements Listener {
         List<String> list = lower(c().getStringList("combat.commands." + (whitelist ? "allowed" : "blocked")));
         boolean listed = false;
         for (String n : names(name)) {
-            if (list.contains(n)) {
-                listed = true;
-                break;
+            for (String pat : list) {
+                if (n.equals(pat) || (pat.endsWith("*") && n.startsWith(pat.substring(0, pat.length() - 1)))) {
+                    listed = true;
+                    break;
+                }
             }
+            if (listed) break;
         }
         if (whitelist == listed) return;   // blacklist: not listed -> fine, whitelist: listed -> fine
 
@@ -245,9 +282,16 @@ public final class CombatModule implements Listener {
 
     // ---------------------------------------------------------------- logout, death
 
+    private static final Set<String> NON_ADMIN_KICKS = Set.of("TIMEOUT", "FLYING_PLAYER", "FLYING_VEHICLE", "IDLING",
+            "ILLEGAL_ACTION", "ILLEGAL_CHARACTERS", "INVALID_PLAYER_MOVEMENT", "INVALID_VEHICLE_MOVEMENT",
+            "INVALID_COMMAND_SIGNATURE");
+
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onKick(PlayerKickEvent e) {
-        if (c().getBoolean("combat.logout.exempt-kick", true)) kicked.add(e.getPlayer().getUniqueId());
+        if (!c().getBoolean("combat.logout.exempt-kick", true)) return;
+        // a lag timeout or an anti-cheat style kick is still the player leaving a fight, only staff kicks are exempt
+        if (NON_ADMIN_KICKS.contains(e.getCause().name())) return;
+        kicked.add(e.getPlayer().getUniqueId());
     }
 
     @EventHandler
@@ -260,14 +304,22 @@ public final class CombatModule implements Listener {
         lastWarn.remove(id);
         zoneState.remove(id);
         boolean wasKicked = kicked.remove(id);
-        if (Bukkit.isStopping()) return;   // a server restart isn't a combat logout
-        if (!was || wasKicked || !enabled() || bypass(p) || !c().getBoolean("combat.logout.punish", true)) return;
+        if (Bukkit.isStopping()) {   // a server restart isn't a combat logout
+            opponent.remove(id);
+            return;
+        }
+        if (!was || wasKicked || !enabled() || bypass(p) || !c().getBoolean("combat.logout.punish", true)) {
+            freeOpponent(id);   // staff kick or no penalty: the fight is over, don't leave the other player tagged
+            return;
+        }
         if (rejoinEnabled()) {
             // rejoin time: no penalty yet, the player has a while to come back
+            opponent.remove(id);
             startRejoin(p, combatEnd);
             return;
         }
-        if (c().getBoolean("combat.logout.kill", true)) p.setHealth(0.0);
+        if (c().getBoolean("combat.logout.kill", true)) p.setHealth(0.0);   // the death event frees the opponent
+        freeOpponent(id);
         if (c().getBoolean("combat.logout.broadcast", true)) {
             Bukkit.broadcast(Msg.body(msg("logout").replace("<player>", Theme.esc(p.getName()))));
         }
@@ -275,7 +327,10 @@ public final class CombatModule implements Listener {
 
     @EventHandler
     public void onDeath(PlayerDeathEvent e) {
-        until.remove(e.getEntity().getUniqueId());
+        UUID id = e.getEntity().getUniqueId();
+        until.remove(id);
+        lastWarn.remove(id);
+        freeOpponent(id);   // the fight is over, the winner doesn't stay tagged for the rest of the timer
     }
 
     // ---------------------------------------------------------------- rejoin time (combat.rejoin)
@@ -395,12 +450,26 @@ public final class CombatModule implements Listener {
         }
         double wr = c().getDouble("combat.safe-zone.auto.warps-radius", 0);
         if (wr > 0 && plugin.spawn != null) {
-            for (String name : plugin.spawn.warps()) {
-                Location wl = plugin.spawn.warp(name);
-                if (wl != null && wl.getWorld() != null && wl.getWorld().equals(l.getWorld()) && flat(l, wl.getX(), wl.getZ()) <= wr * wr) return true;
+            for (Location wl : warpSpots()) {
+                if (wl.getWorld() != null && wl.getWorld().equals(l.getWorld()) && flat(l, wl.getX(), wl.getZ()) <= wr * wr) return true;
             }
         }
         return false;
+    }
+
+    /** Warp locations, re-read at most every 3 seconds (this runs on every block a player walks). */
+    private List<Location> warpSpots() {
+        long now = System.currentTimeMillis();
+        if (now - warpSpotsAt > 3000) {
+            List<Location> out = new ArrayList<>();
+            for (String name : plugin.spawn.warps()) {
+                Location wl = plugin.spawn.warp(name);
+                if (wl != null) out.add(wl);
+            }
+            warpSpots = out;
+            warpSpotsAt = now;
+        }
+        return warpSpots;
     }
 
     /** The WorldGuard link, created the first time it's needed. null when WorldGuard isn't installed. */
@@ -450,6 +519,38 @@ public final class CombatModule implements Listener {
     public void onZoneJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         Bukkit.getScheduler().runTask(plugin, () -> notifyZone(p, p.getLocation(), false));
+    }
+
+    /** After respawning the player is somewhere new: forget the old zone state so the next message is right. */
+    @EventHandler
+    public void onZoneRespawn(PlayerRespawnEvent e) {
+        Player p = e.getPlayer();
+        zoneState.remove(p.getUniqueId());
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline()) notifyZone(p, p.getLocation(), false);
+        });
+    }
+
+    /** Boats, minecarts and horses don't fire PlayerMoveEvent, so they used to carry tagged players into safe zones. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onVehicleMove(VehicleMoveEvent e) {
+        if (until.isEmpty() || !enabled() || !c().getBoolean("combat.safe-zone.block-entry", true)) return;
+        Location from = e.getFrom(), to = e.getTo();
+        if (from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ()) return;
+        Entity vehicle = e.getVehicle();
+        boolean checked = false, entering = false;
+        for (Entity rider : new ArrayList<>(vehicle.getPassengers())) {
+            if (!(rider instanceof Player p) || !inCombat(p) || bypass(p)) continue;
+            if (!checked) {
+                checked = true;
+                entering = inSafeZone(to) && !inSafeZone(from);
+            }
+            if (!entering) return;
+            vehicle.removePassenger(p);
+            p.teleport(from);
+            vehicle.teleport(from);
+            warnEntry(p);
+        }
     }
 
     private static double flat(Location l, double x, double z) {
