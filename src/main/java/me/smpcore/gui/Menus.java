@@ -127,7 +127,7 @@ public final class Menus {
                 new ToggleMenu.Toggle(Material.PAPER, "Duplicate protection", "chat.duplicate.enabled", "Blocks the same message twice in a row."),
                 new ToggleMenu.Toggle(Material.NAME_TAG, "Mentions", "chat.mentions.enabled", "@name highlight with a sound."),
                 new ToggleMenu.Toggle(Material.ANVIL, "Caps filter", "chat.caps.enabled", "Lowercases shouting."),
-                new ToggleMenu.Toggle(Material.CHAIN, "Link filter", "chat.links.enabled", "Blocks links."),
+                new ToggleMenu.Toggle(Material.IRON_CHAIN, "Link filter", "chat.links.enabled", "Blocks links."),
                 new ToggleMenu.Toggle(Material.BARRIER, "Blocked words", "chat.blocked-words.enabled", "Word list lives in config.yml."),
                 new ToggleMenu.Toggle(Material.BELL, "Private messages", "chat.private-messages.enabled", "/msg and /reply."),
                 new ToggleMenu.Toggle(Material.OAK_DOOR, "Join / leave messages", "chat.join-leave.enabled", "Custom join and leave text."),
