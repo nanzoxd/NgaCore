@@ -1,5 +1,5 @@
 name: SMPCore
-softdepend: [WorldGuard, ProtocolLib]
+softdepend: [WorldGuard, ProtocolLib, PlaceholderAPI]
 version: '${project.version}'
 main: me.smpcore.SMPCore
 api-version: '1.21'

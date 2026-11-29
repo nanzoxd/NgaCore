@@ -131,6 +131,7 @@ public final class Menus {
                 new ToggleMenu.Toggle(Material.BARRIER, "Blocked words", "chat.blocked-words.enabled", "Word list lives in config.yml."),
                 new ToggleMenu.Toggle(Material.BELL, "Private messages", "chat.private-messages.enabled", "/msg and /reply."),
                 new ToggleMenu.Toggle(Material.OAK_DOOR, "Join / leave messages", "chat.join-leave.enabled", "Custom join and leave text."),
+                new ToggleMenu.Toggle(Material.SPRUCE_DOOR, "Old join / leave style", "chat.join-leave.old-style", "On: → name joined / ← name left. Off: [+] / [-]."),
                 new ToggleMenu.Toggle(Material.PLAYER_HEAD, "Player heads", "chat.heads.enabled", "Head next to names in chat, join, leave, deaths."),
                 new ToggleMenu.Toggle(Material.SKELETON_SKULL, "Death messages", "chat.death-messages.enabled", "Hover a name to see combat stats."),
                 new ToggleMenu.Toggle(Material.ENCHANTED_BOOK, "Hide advancements", "chat.hide-advancements", "Advancement toasts stay, chat spam goes.")), parent);

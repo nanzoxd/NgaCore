@@ -11,9 +11,11 @@ import java.util.regex.Pattern;
 import me.smpcore.SMPCore;
 import me.smpcore.util.Heads;
 import me.smpcore.util.Msg;
+import me.smpcore.util.Papi;
 import me.smpcore.util.Theme;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -27,6 +29,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.scoreboard.Team;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -187,12 +190,65 @@ public final class ChatModule implements Listener {
 
         if (c().getBoolean("chat.format.enabled", true)) {
             String fmt = c().getString("chat.format.text", "<phead><gray><player> : <white><message>");
-            e.renderer((source, name, message, viewer) -> Theme.MM.deserialize(fmt,
+            e.renderer((source, name, message, viewer) -> Theme.MM.deserialize(Papi.apply(source, fmt),
                     TagResolver.resolver(
                             Placeholder.component("phead", head(source)),
-                            Placeholder.unparsed("player", source.getName()),
+                            Placeholder.component("player", shown(source, name)),
+                            Placeholder.component("prefix", teamPart(source, true)),
+                            Placeholder.component("suffix", teamPart(source, false)),
+                            Placeholder.unparsed("team", teamName(source)),
                             Placeholder.component("message", message))));
         }
+    }
+
+    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
+
+    private static Team teamOf(Player p) {
+        try {
+            return p.getScoreboard().getEntryTeam(p.getName());
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static String teamName(Player p) {
+        Team t = teamOf(p);
+        return t == null ? "" : t.getName();
+    }
+
+    private static Component teamPart(Player p, boolean prefix) {
+        Team t = teamOf(p);
+        if (t == null) return Component.empty();
+        return prefix ? t.prefix() : t.suffix();
+    }
+
+    private static boolean hasTeamColor(Team t) {
+        try {
+            return t != null && t.hasColor();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /**
+     * The name exactly like vanilla chat draws it: team prefix + name + team suffix, all in the team colour, with the
+     * hover (entity) and click (/tell) vanilla adds. Colours set by other plugins on the display name or on the
+     * prefix / suffix are kept, uncoloured parts take the team colour.
+     */
+    private Component shown(Player p, Component name) {
+        Component base = name == null ? Component.text(p.getName()) : name;
+        Team t = teamOf(p);
+        Component out = base;
+        if (t != null) {
+            String plain = PLAIN.serialize(base);
+            String pre = PLAIN.serialize(t.prefix()).strip(), suf = PLAIN.serialize(t.suffix()).strip();
+            out = Component.text()
+                    .append(pre.isEmpty() || plain.contains(pre) ? Component.empty() : t.prefix())
+                    .append(base)
+                    .append(suf.isEmpty() || plain.contains(suf) ? Component.empty() : t.suffix()).build();
+            if (hasTeamColor(t)) out = out.colorIfAbsent(t.color());
+        }
+        return out.hoverEvent(p).clickEvent(ClickEvent.suggestCommand("/tell " + p.getName() + " "));
     }
 
     /** Player head sprite (with a trailing space) for chat text, empty if heads are off or unsupported. */
@@ -236,7 +292,7 @@ public final class ChatModule implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         combat.remove(e.getPlayer().getUniqueId());
         if (on("chat.join-leave.enabled")) {
-            e.joinMessage(Theme.MM.deserialize(text(joinLeaveKey("join")), joinLeaveResolver(e.getPlayer())));
+            e.joinMessage(Theme.MM.deserialize(Papi.apply(e.getPlayer(), text(joinLeaveKey("join"))), joinLeaveResolver(e.getPlayer())));
         }
     }
 
@@ -251,18 +307,21 @@ public final class ChatModule implements Listener {
         combat.remove(id);
         lastHit.remove(id);
         if (on("chat.join-leave.enabled")) {
-            e.quitMessage(Theme.MM.deserialize(text(joinLeaveKey("leave")), joinLeaveResolver(e.getPlayer())));
+            e.quitMessage(Theme.MM.deserialize(Papi.apply(e.getPlayer(), text(joinLeaveKey("leave"))), joinLeaveResolver(e.getPlayer())));
         }
     }
 
-    /** chat.join-leave.style: BRACKET ([+] / [-]) or ARROW (→ / ←). */
+    /** chat.join-leave.old-style: false = [+] / [-], true = the old arrows (→ / ←). Toggle in /smp > Chat. */
     private String joinLeaveKey(String base) {
-        String style = c().getString("chat.join-leave.style", "BRACKET");
-        return "ARROW".equalsIgnoreCase(style) ? base : base + "-bracket";
+        return c().getBoolean("chat.join-leave.old-style", false) ? base : base + "-bracket";
     }
 
     private TagResolver joinLeaveResolver(Player p) {
-        return TagResolver.resolver(Placeholder.unparsed("player", p.getName()),
+        // plain name here, so the green / red of the join and leave text colours it too
+        return TagResolver.resolver(Placeholder.component("player", Component.text(PLAIN.serialize(p.displayName()))),
+                Placeholder.component("prefix", teamPart(p, true)),
+                Placeholder.component("suffix", teamPart(p, false)),
+                Placeholder.unparsed("team", teamName(p)),
                 Placeholder.component("phead", head(p)));
     }
 
@@ -323,7 +382,10 @@ public final class ChatModule implements Listener {
     }
 
     private Component name(Player p, String hex) {
-        Component n = Component.text(p.getName(), TextColor.fromHexString(hex)).hoverEvent(HoverEvent.showText(stats(p)));
+        // vanilla death messages use the team colour when there is one, otherwise our colour
+        Team t = teamOf(p);
+        Component base = hasTeamColor(t) ? Component.text(p.getName()) : Component.text(p.getName(), TextColor.fromHexString(hex));
+        Component n = shown(p, base).hoverEvent(HoverEvent.showText(stats(p)));
         return c().getBoolean("chat.heads.deaths", true) ? Component.text().append(head(p)).append(n).build() : n;
     }
 

@@ -290,7 +290,8 @@ chat:
   enabled: true
   format:
     enabled: true
-    # <phead> = player head (1.21.9+), <player> = name, <message> = text
+    # <phead> = player head (1.21.9+), <player> = name (with team colour, prefix, suffix), <message> = text
+    # also: <prefix> <suffix> <team> (scoreboard team) and any PlaceholderAPI %placeholder%, e.g. %luckperms_prefix%
     text: "<phead><gray><player> : <white><message>"
   cooldown: { enabled: true, seconds: 2.0 }
   duplicate: { enabled: true }
@@ -299,7 +300,7 @@ chat:
   blocked-words: { enabled: true, action: CENSOR, words: [] }   # action: CANCEL or CENSOR
   mentions: { enabled: true, window-seconds: 60 }
   private-messages: { enabled: true }
-  join-leave: { enabled: true, style: BRACKET }   # style: BRACKET = [+] / [-]   ARROW = → / ←
+  join-leave: { enabled: true, old-style: false }   # false = [+] / [-]   true = the old arrows → / ←  (toggle in /smp, Chat)
   # Player head next to names. Needs a Minecraft 1.21.9+ server AND client (older clients just see no head).
   heads: { enabled: true, deaths: true }
   death-messages: { enabled: true, combat-window-seconds: 10, kill-icon: "⚔" }
@@ -314,10 +315,10 @@ chat:
     pm-nobody: "<#9babc7>Nobody to reply to."
     pm-sent: "<#850120>[MSG] <#cdd5e3>you <#9babc7>→ <#55B8FF><target><#9babc7>: <#cdd5e3><message>"
     pm-received: "<#850120>[MSG] <#55B8FF><sender> <#9babc7>→ <#cdd5e3>you<#9babc7>: <#cdd5e3><message>"
-    join: "<#55FF7F>→ <phead><#cdd5e3><player> <#9babc7>joined"
-    leave: "<#FF5555>← <phead><#cdd5e3><player> <#9babc7>left"
-    join-bracket: "<#55FF7F>[+] <phead><gray><player>"
-    leave-bracket: "<#FF5555>[-] <phead><gray><player>"
+    join: "<#55FF7F>→ <phead><player> joined"
+    leave: "<#FF5555>← <phead><player> left"
+    join-bracket: "<#55FF7F>[+] <phead><player> joined"
+    leave-bracket: "<#FF5555>[-] <phead><player> left"
   sounds:
     mention:         { sound: "block.note_block.chime", volume: 1.0, pitch: 1.6 }
     private-message: { sound: "block.note_block.bell",  volume: 1.0, pitch: 1.4 }

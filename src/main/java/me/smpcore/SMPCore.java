@@ -65,6 +65,7 @@ public final class SMPCore extends JavaPlugin {
         migrateCombatMessages();
         migrateNetheriteBan();
         migrateChatFormat();
+        migrateJoinColours();
         Msg.init(this);
 
         prompts = new PromptManager(this);
@@ -172,6 +173,25 @@ public final class SMPCore extends JavaPlugin {
     }
 
     /** 1.6.0: the chat format becomes "[head] name : message" (gray name, white message). Replaces the old default once. */
+    private void migrateJoinColours() {
+        var c = getConfig();
+        if (c.getInt("chat.join-leave-version", 1) >= 2 || c.getDefaults() == null) return;
+        String[][] old = {
+            {"join-bracket", "<#55FF7F>[+] <phead><gray><player>"},
+            {"leave-bracket", "<#FF5555>[-] <phead><gray><player>"},
+            {"join", "<#55FF7F>→ <phead><#cdd5e3><player> <#9babc7>joined"},
+            {"leave", "<#FF5555>← <phead><#cdd5e3><player> <#9babc7>left"}};
+        for (String[] o : old) {
+            String path = "chat.messages." + o[0];
+            String cur = c.getString(path);
+            if (cur != null && (cur.equals(o[1]) || cur.equals(o[1].replace("<phead>", "")))) {
+                c.set(path, c.getDefaults().getString(path));
+            }
+        }
+        c.set("chat.join-leave-version", 2);
+        saveConfig();
+    }
+
     private void migrateChatFormat() {
         var c = getConfig();
         if (c.getInt("chat.format-version", 1) >= 2 || getConfig().getDefaults() == null) return;
