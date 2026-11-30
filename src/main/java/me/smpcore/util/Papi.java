@@ -29,6 +29,20 @@ public final class Papi {
         return set;
     }
 
+    /** One placeholder's plain value, or "" when PlaceholderAPI is missing or the placeholder has no value. */
+    public static String raw(Player p, String placeholder) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) return "";
+        Method m = method();
+        if (m == null) return "";
+        try {
+            Object r = m.invoke(null, p, placeholder);
+            if (r instanceof String s && !s.equals(placeholder)) return s;
+        } catch (Throwable ignored) {
+            // placeholder failed
+        }
+        return "";
+    }
+
     /**
      * Replaces every %placeholder% in a MiniMessage format with its value. Legacy colour codes in the value (&a, section
      * sign) are converted to MiniMessage so they survive. Returns the text unchanged when PlaceholderAPI is missing.
