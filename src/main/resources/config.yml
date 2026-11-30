@@ -291,8 +291,10 @@ chat:
   format:
     enabled: true
     # <phead> = player head (1.21.9+), <player> = name (with team colour, prefix, suffix), <message> = text
+    # <teamtag> = what other plugins put in front of the name (Teams tag, LuckPerms prefix, ...) <chatsuffix> = after the name.
+    # This is picked up automatically from every chat / team plugin, like vanilla, nothing to set up.
     # also: <prefix> <suffix> <team> (scoreboard team) and any PlaceholderAPI %placeholder%, e.g. %luckperms_prefix%
-    text: "<phead><gray><player> : <white><message>"
+    text: "<phead><teamtag><gray><player><chatsuffix> : <white><message>"
   cooldown: { enabled: true, seconds: 2.0 }
   duplicate: { enabled: true }
   caps: { enabled: true, min-length: 8, max-percent: 70 }
@@ -303,6 +305,8 @@ chat:
   join-leave: { enabled: true, old-style: false }   # false = [+] / [-]   true = the old arrows → / ←  (toggle in /smp, Chat)
   # Player head next to names. Needs a Minecraft 1.21.9+ server AND client (older clients just see no head).
   heads: { enabled: true, deaths: true }
+  # Shows the tag of the "Teams" plugin in chat. It follows Teams' own display.chat settings (show tag / name, small caps, owner crown).
+  team-tag: { enabled: true, owner-rank-text: "Owner" }
   death-messages: { enabled: true, combat-window-seconds: 10, kill-icon: "⚔" }
   hide-advancements: true
   messages:
