@@ -66,6 +66,7 @@ public final class SMPCore extends JavaPlugin {
         migrateNetheriteBan();
         migrateChatFormat();
         migrateJoinColours();
+        migrateTeamTag();
         Msg.init(this);
 
         prompts = new PromptManager(this);
@@ -189,6 +190,18 @@ public final class SMPCore extends JavaPlugin {
             }
         }
         c.set("chat.join-leave-version", 2);
+        saveConfig();
+    }
+
+    /** Adds <teamtag> and <chatsuffix> to a chat format that is still one of the earlier defaults. */
+    private void migrateTeamTag() {
+        var c = getConfig();
+        if (c.getInt("chat.format-version", 1) >= 4) return;
+        String cur = c.getString("chat.format.text", "");
+        if ("<phead><gray><player> : <white><message>".equals(cur) || "<phead><teamtag><gray><player> : <white><message>".equals(cur)) {
+            c.set("chat.format.text", "<phead><teamtag><gray><player><chatsuffix> : <white><message>");
+        }
+        c.set("chat.format-version", 4);
         saveConfig();
     }
 
