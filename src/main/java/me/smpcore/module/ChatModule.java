@@ -3,6 +3,7 @@ package me.smpcore.module;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -16,7 +17,9 @@ import me.smpcore.util.Theme;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.Style;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -189,15 +192,116 @@ public final class ChatModule implements Listener {
         e.message(msg);
 
         if (c().getBoolean("chat.format.enabled", true)) {
-            String fmt = c().getString("chat.format.text", "<phead><gray><player> : <white><message>");
-            e.renderer((source, name, message, viewer) -> Theme.MM.deserialize(Papi.apply(source, fmt),
+            String fmt = c().getString("chat.format.text", "<phead><teamtag><gray><player><chatsuffix> : <white><message>");
+            e.renderer((source, name, message, viewer) -> {
+                Decor d = decor(source);
+                // what other chat plugins put around the name (Teams, LuckPerms chat, Essentials...), taken automatically;
+                // the Teams placeholders are only the fallback when nothing arrived through the old chat format
+                Component tag = d.prefix().equals(Component.empty()) ? teamTag(source) : d.prefix();
+                return Theme.MM.deserialize(Papi.apply(source, fmt),
                     TagResolver.resolver(
                             Placeholder.component("phead", head(source)),
-                            Placeholder.component("player", shown(source, name)),
+                            Placeholder.component("player", shown(source, name).applyFallbackStyle(d.carry())),
+                            Placeholder.component("teamtag", tag),
+                            Placeholder.component("chatsuffix", d.suffix()),
                             Placeholder.component("prefix", teamPart(source, true)),
                             Placeholder.component("suffix", teamPart(source, false)),
                             Placeholder.unparsed("team", teamName(source)),
-                            Placeholder.component("message", message))));
+                            Placeholder.component("message", message)));
+            });
+        }
+    }
+
+    // ---- vanilla compatibility: whatever other plugins add through the old chat format ----
+
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder().character('\u00a7').hexColors().build();
+    private final Map<UUID, String> legacyFormat = new ConcurrentHashMap<>();
+
+    private record Decor(Component prefix, Component suffix, Style carry) {}
+    private static final Decor NO_DECOR = new Decor(Component.empty(), Component.empty(), Style.empty());
+
+    /** The chat format other plugins ended up with (prefix and suffix around the name). Runs after all of them. */
+    @SuppressWarnings("deprecation")
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onLegacyChat(org.bukkit.event.player.AsyncPlayerChatEvent e) {
+        legacyFormat.put(e.getPlayer().getUniqueId(), e.getFormat());
+    }
+
+    private static Style lastStyle(Component c) {
+        List<Component> kids = c.children();
+        return kids.isEmpty() ? c.style() : lastStyle(kids.get(kids.size() - 1));
+    }
+
+    /**
+     * Splits the old format "(before)%1$s(between)%2$s" into what stands before and after the name. The plain vanilla
+     * brackets and colon are dropped. The colour that is still active at the end of the prefix is kept for the name,
+     * like in vanilla where it simply carries over.
+     */
+    private Decor decor(Player p) {
+        String f = legacyFormat.get(p.getUniqueId());
+        if (f == null) return NO_DECOR;
+        int a = f.indexOf("%1$s");
+        if (a < 0) return NO_DECOR;
+        int b = f.indexOf("%2$s", a + 4);
+        String pre = f.substring(0, a).replace("%%", "%");
+        String mid = (b >= 0 ? f.substring(a + 4, b) : "").replace("%%", "%");
+        if (pre.startsWith("<")) pre = pre.substring(1);
+
+        Component pc = LEGACY.deserialize(pre);
+        Component prefix = PLAIN.serialize(pc).strip().isEmpty() ? Component.empty() : pc;
+        Style carry = pre.isEmpty() ? Style.empty() : lastStyle(LEGACY.deserialize(pre + "\u200b"));
+
+        Component mc = LEGACY.deserialize(mid);
+        boolean blank = PLAIN.serialize(mc).replaceAll("[\\s>:\u00bb]", "").isEmpty();
+        return new Decor(prefix, blank ? Component.empty() : mc, carry);
+    }
+
+    private static final String SMALL_FROM = "abcdefghijklmnopqrstuvwxyz";
+    private static final String SMALL_TO = "\u1d00\u0299\u1d04\u1d05\u1d07\ua730\u0262\u029c\u026a\u1d0a\u1d0b\u029f\u1d0d\u0274\u1d0f\u1d18\u01eb\u0280\ua731\u1d1b\u1d1c\u1d20\u1d21x\u028f\u1d22";
+
+    private static String smallCaps(String in) {
+        StringBuilder sb = new StringBuilder();
+        for (char ch : in.toCharArray()) {
+            int i = SMALL_FROM.indexOf(Character.toLowerCase(ch));
+            sb.append(i >= 0 ? SMALL_TO.charAt(i) : ch);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * The tag from the "Teams" plugin (its own team system, not scoreboard teams), drawn like it does: [crown + tag] in
+     * the team colour, small capitals, a crown for the owner. Read through its PlaceholderAPI placeholders, and empty
+     * when the plugin, PlaceholderAPI or a team is missing. Teams only sets this through the old chat format, which
+     * our chat renderer replaces, so it has to be added here.
+     */
+    private Component teamTag(Player p) {
+        if (!c().getBoolean("chat.team-tag.enabled", true)) return Component.empty();
+        org.bukkit.plugin.Plugin teams = Bukkit.getPluginManager().getPlugin("Teams");
+        if (teams == null || !teams.isEnabled()) return Component.empty();
+        var tc = teams.getConfig();
+        if (!tc.getBoolean("display.chat.enabled", true)) return Component.empty();
+        try {
+            String what = "name".equalsIgnoreCase(tc.getString("display.chat.show", "tag")) ? "name" : "tag";
+            String value = Papi.raw(p, "%teams_" + what + "%").trim();
+            if (value.isEmpty()) return Component.empty();   // not in a team
+            Component tag = LegacyComponentSerializer.legacyAmpersand().deserialize(
+                    (tc.getBoolean("display.smallCaps", true) ? smallCaps(value.replace('\u00a7', '&')) : value.replace('\u00a7', '&')));
+            String hex = Papi.raw(p, "%teams_colorhex%").trim();
+            TextColor color = hex.startsWith("#") ? TextColor.fromHexString(hex) : null;
+            if (color != null && tc.getBoolean("display.colorTeamName", true)) tag = tag.colorIfAbsent(color);
+
+            Component crown = Component.empty();
+            String crownText = tc.getString("display.ownerCrown", "");
+            if (crownText != null && !crownText.isEmpty()
+                    && Papi.raw(p, "%teams_rank%").trim().equalsIgnoreCase(c().getString("chat.team-tag.owner-rank-text", "Owner"))) {
+                TextColor cc = TextColor.fromHexString(tc.getString("display.crownColor", "#FFFF5C"));
+                crown = Component.text(crownText, cc == null ? TextColor.fromHexString("#FFFF5C") : cc);
+            }
+            return Component.text().append(Component.text("[", net.kyori.adventure.text.format.NamedTextColor.WHITE))
+                    .append(crown).append(tag)
+                    .append(Component.text("] ", net.kyori.adventure.text.format.NamedTextColor.WHITE)).build();
+        } catch (Throwable t) {
+            return Component.empty();
         }
     }
 
@@ -306,6 +410,7 @@ public final class ChatModule implements Listener {
         replyTo.remove(id);
         combat.remove(id);
         lastHit.remove(id);
+        legacyFormat.remove(id);
         if (on("chat.join-leave.enabled")) {
             e.quitMessage(Theme.MM.deserialize(Papi.apply(e.getPlayer(), text(joinLeaveKey("leave"))), joinLeaveResolver(e.getPlayer())));
         }
