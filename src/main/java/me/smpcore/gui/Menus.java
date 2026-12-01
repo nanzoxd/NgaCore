@@ -43,6 +43,10 @@ public final class Menus {
         for (CooldownModule.Cd c : CooldownModule.ITEMS) {
             rows.add(new ValueMenu.Row("cooldowns.items." + c.key(), "seconds", c.icon(), c.label(), 10, 1, 86400));
         }
+        // /string: fills the empty slots with string. Q = on / off, the value is the cooldown (lower it with a right click).
+        rows.add(new ValueMenu.Row("cooldowns.items.string", "seconds", Material.STRING, "String Fill (/string)", 30, 1, 86400));
+        // dropped string disappears: 0s = instantly (stops string farm lag). Q = on / off.
+        rows.add(new ValueMenu.Row("string-despawn", "seconds", Material.COBWEB, "String Despawn (0s = instant)", 0, 1, 600));
         return new ValueMenu(plugin, p, "Cooldowns", "cooldowns.enabled", "Cooldowns", rows,
                 v -> Theme.PLAIN_NUM(v) + "s", parent);
     }
@@ -386,6 +390,7 @@ public final class Menus {
             backButton(parent);
             int radius = plugin.getConfig().getInt("random-tp.radius", 5000);
             toggleButton(11, Material.LEVER, "Random TP", "random-tp.enabled", "Random spot for new players.");
+            toggleButton(22, Material.RED_BED, "Random spawn on death", "random-tp.respawn.enabled", "Respawn at a random spot (without a bed).");
             set(13, Items.of(Material.COMPASS).name("Radius")
                     .lore(Theme.c(Theme.DIM, "Now: ") + Theme.yellow(radius) + Theme.c(Theme.DIM, " blocks"),
                             Theme.c(Theme.MID, "Furthest a player can be sent."),

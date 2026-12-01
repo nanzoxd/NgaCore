@@ -55,10 +55,14 @@ public final class SMPCore extends JavaPlugin {
     public me.smpcore.module.CombatModule combat;
     public me.smpcore.module.AnnounceModule announce;
     public me.smpcore.module.AntiWaterFightModule antiWater;
+    public me.smpcore.module.DeathEffectsModule deathEffects;
+    public me.smpcore.module.StringModule stringTools;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        addMissingDefaults();
+        me.smpcore.util.Heads.init(this);
         migrateLookAndFeel();
         migrateColours();
         migrateBanScreen();
@@ -67,6 +71,7 @@ public final class SMPCore extends JavaPlugin {
         migrateChatFormat();
         migrateJoinColours();
         migrateTeamTag();
+        migrateJoinWhite();
         Msg.init(this);
 
         prompts = new PromptManager(this);
@@ -119,6 +124,11 @@ public final class SMPCore extends JavaPlugin {
         pm.registerEvents(combat, this);
         antiWater = new me.smpcore.module.AntiWaterFightModule(this);
         pm.registerEvents(antiWater, this);
+        deathEffects = new me.smpcore.module.DeathEffectsModule(this);
+        pm.registerEvents(deathEffects, this);
+        stringTools = new me.smpcore.module.StringModule(this);
+        pm.registerEvents(stringTools, this);
+        bind("string", stringTools);
         pm.registerEvents(new DamageLimiterModule(this), this);
         pm.registerEvents(new CooldownModule(this), this);
         pm.registerEvents(new DimensionModule(this), this);
@@ -190,6 +200,44 @@ public final class SMPCore extends JavaPlugin {
             }
         }
         c.set("chat.join-leave-version", 2);
+        saveConfig();
+    }
+
+    /**
+     * Keeps updates painless: replace only the jar. Every setting this version adds that is missing from the saved
+     * config.yml is added with its default; nothing you already have is changed or removed.
+     */
+    private void addMissingDefaults() {
+        var cfg = getConfig();
+        var def = cfg.getDefaults();
+        if (def == null) return;
+        boolean changed = false;
+        for (String key : def.getKeys(true)) {
+            if (def.isConfigurationSection(key)) continue;
+            // presets are yours to edit: a preset you deleted or renamed must not come back
+            if (key.startsWith("death-effects.presets.") && cfg.isConfigurationSection("death-effects.presets")) continue;
+            if (!cfg.contains(key, true)) {
+                cfg.set(key, def.get(key));
+                changed = true;
+            }
+        }
+        if (changed) saveConfig();
+    }
+
+    /** Join / leave texts: the head and the name stay white, only the [+] / [-] and the word are green / red. */
+    private void migrateJoinWhite() {
+        var c = getConfig();
+        if (c.getInt("chat.join-leave-version", 1) >= 3 || c.getDefaults() == null) return;
+        String[][] old = {
+            {"join-bracket", "<#55FF7F>[+] <phead><player> joined"},
+            {"leave-bracket", "<#FF5555>[-] <phead><player> left"},
+            {"join", "<#55FF7F>→ <phead><player> joined"},
+            {"leave", "<#FF5555>← <phead><player> left"}};
+        for (String[] o : old) {
+            String path = "chat.messages." + o[0];
+            if (o[1].equals(c.getString(path))) c.set(path, c.getDefaults().getString(path));
+        }
+        c.set("chat.join-leave-version", 3);
         saveConfig();
     }
 

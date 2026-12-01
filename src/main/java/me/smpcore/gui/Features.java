@@ -55,6 +55,29 @@ public final class Features {
         };
     }
 
+    /** Death Effects: left click = next preset, right click = switch on / off. */
+    private static Feature.Custom deathEffects(SMPCore plugin) {
+        return new Feature.Custom() {
+            @Override public List<String> lore(org.bukkit.configuration.file.FileConfiguration c) {
+                return List.of(me.smpcore.util.Lore.left() + " " + me.smpcore.util.Lore.key(true) + " "
+                                + me.smpcore.util.Theme.c(me.smpcore.util.Theme.DIM, "Preset: ")
+                                + me.smpcore.util.Theme.yellow(c.getString("death-effects.preset", "SOUL_FIREWORK")),
+                        me.smpcore.util.Lore.opt("Death effects", c.getBoolean("death-effects.enabled"), false),
+                        me.smpcore.util.Theme.c(me.smpcore.util.Theme.MID, "Test: /smp deatheffect <preset>"));
+            }
+
+            @Override public void click(org.bukkit.configuration.file.FileConfiguration c, boolean left) {
+                if (!left) {
+                    c.set("death-effects.enabled", !c.getBoolean("death-effects.enabled"));
+                    return;
+                }
+                List<String> all = plugin.deathEffects.presets();
+                int i = all.indexOf(c.getString("death-effects.preset", ""));
+                c.set("death-effects.preset", all.get((i + 1) % all.size()));
+            }
+        };
+    }
+
     /** Xaero's Minimap: left click toggles fair play, right click toggles "disable minimap" (for everyone). */
     private static Feature.Custom xaero(SMPCore plugin) {
         return new Feature.Custom() {
@@ -149,6 +172,7 @@ public final class Features {
                 sw(Category.WORLD, Material.BEDROCK, "Void Protection", "Players who fall into the void are lifted back up.", "void-protection"),
                 sw(Category.WORLD, Material.COBWEB, "Cobweb Decay", "Placed cobwebs disappear after a few seconds.", "cobweb-decay"),
                 // Util
+                new Feature(Category.UTIL, Material.SOUL_LANTERN, "Death Effects", "", null, null, deathEffects(plugin)),
                 new Feature(Category.WORLD, Material.COMPASS, "Random TP", "New players start at a random spot.", "random-tp.enabled",
                         (p, back) -> new Menus.RandomTp(plugin, p, back).open()),
                 new Feature(Category.UTIL, Material.EMERALD, "Insta Restock", "Villagers and wandering traders restock instantly.", "instarestock.enabled", null),

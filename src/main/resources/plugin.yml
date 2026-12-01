@@ -1,5 +1,5 @@
 name: SMPCore
-softdepend: [WorldGuard, ProtocolLib, PlaceholderAPI]
+softdepend: [WorldGuard, ProtocolLib, PlaceholderAPI, Teams, SkinsRestorer]
 version: '${project.version}'
 main: me.smpcore.SMPCore
 api-version: '1.21'
@@ -22,6 +22,9 @@ commands:
     description: Unban a player. Replaces the vanilla /pardon.
     usage: /pardon <player>
     permission: smpcore.tempban
+  string:
+    description: Fill your empty inventory slots with string.
+    permission: smpcore.string
   spawn:
     description: Teleport to spawn.
     permission: smpcore.spawn
@@ -122,6 +125,9 @@ permissions:
   smpcore.randomtp.bypass:
     description: Not sent to a random spot on first join.
     default: false
+  smpcore.string:
+    description: Use /string.
+    default: true
   smpcore.spawn:
     description: Use /spawn.
     default: true
@@ -142,6 +148,9 @@ permissions:
   smpcore.bypass.cooldown:
     default: false
   smpcore.bypass.itemban:
+    default: false
+  smpcore.bypass.itemlimit:
+    description: Not limited by Item Limit. Not given to OPs on purpose, so the limit can be tested.
     default: false
   smpcore.bypass.potion:
     default: false

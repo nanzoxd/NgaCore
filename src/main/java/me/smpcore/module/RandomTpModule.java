@@ -1,5 +1,7 @@
 package me.smpcore.module;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
@@ -15,7 +17,9 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 
 /**
  * Random teleport for new players: the first time someone joins they are sent to a random safe spot
@@ -28,8 +32,91 @@ public final class RandomTpModule implements Listener {
 
     private final SMPCore plugin;
 
+    /** Spots found ahead of time (async), so a respawn never has to load far away chunks while the player waits. */
+    private final Deque<Location> pool = new ArrayDeque<>();
+    private boolean refilling;
+
     public RandomTpModule(SMPCore plugin) {
         this.plugin = plugin;
+        Bukkit.getScheduler().runTaskLater(plugin, this::warmUp, 200L);
+    }
+
+    public boolean respawnEnabled() {
+        return plugin.getConfig().getBoolean("random-tp.respawn.enabled", false);
+    }
+
+    private void warmUp() {
+        if (!respawnEnabled()) return;
+        World w = world();
+        if (w.getEnvironment() == World.Environment.NORMAL) refill(w);
+    }
+
+    private Location randomPoint(World w) {
+        int radius = Math.max(50, plugin.getConfig().getInt("random-tp.radius", 5000));
+        double[] c = centre(w);
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        double angle = r.nextDouble() * Math.PI * 2;
+        double dist = Math.sqrt(r.nextDouble()) * radius;
+        return new Location(w, Math.floor(c[0] + Math.cos(angle) * dist), 0, Math.floor(c[1] + Math.sin(angle) * dist));
+    }
+
+    private void refill(World w) {
+        int want = Math.max(1, plugin.getConfig().getInt("random-tp.respawn.pool", 4));
+        if (refilling || pool.size() >= want) return;
+        refilling = true;
+        fill(w, 0, 60, want);
+    }
+
+    private void fill(World w, int n, int max, int want) {
+        if (n >= max || pool.size() >= want || !plugin.isEnabled()) {
+            refilling = false;
+            return;
+        }
+        Location pt = randomPoint(w);
+        int x = pt.getBlockX(), z = pt.getBlockZ();
+        w.getChunkAtAsync(x >> 4, z >> 4).whenComplete((chunk, err) -> {
+            try {
+                Location spot = err == null ? safe(w, x, z) : null;
+                if (spot != null) pool.addLast(spot);
+            } catch (Throwable ignored) {
+                // try the next one
+            }
+            fill(w, n + 1, max, want);
+        });
+    }
+
+    /** A last-resort search that loads chunks right now; only used when the pool is empty. */
+    private Location findNow(World w, int tries) {
+        for (int i = 0; i < tries; i++) {
+            Location pt = randomPoint(w);
+            Location spot = safe(w, pt.getBlockX(), pt.getBlockZ());
+            if (spot != null) return spot;
+        }
+        return null;
+    }
+
+    /** Random spawn after death: players without a bed respawn at a random safe spot. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onRespawn(PlayerRespawnEvent e) {
+        if (!respawnEnabled()) return;
+        Player p = e.getPlayer();
+        if (p.hasPermission("smpcore.randomtp.bypass")) return;
+        if (plugin.getConfig().getBoolean("random-tp.respawn.only-without-bed", true) && (e.isBedSpawn() || e.isAnchorSpawn())) return;
+        World w = world();
+        if (w.getEnvironment() != World.Environment.NORMAL) return;
+        Location l = null;
+        Location c;
+        while (l == null && (c = pool.pollFirst()) != null) l = safe(w, c.getBlockX(), c.getBlockZ());   // re-check: blocks may have changed
+        if (l == null) l = findNow(w, 8);
+        refill(w);
+        if (l == null) return;   // nothing safe found: normal respawn
+        e.setRespawnLocation(l);
+        if (plugin.getConfig().getBoolean("random-tp.respawn.message", true)) {
+            Location at = l;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline()) Msg.send(p, "You respawned at a random spot: " + Theme.yellow(at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ()) + ".");
+            }, 5L);
+        }
     }
 
     public boolean enabled() {

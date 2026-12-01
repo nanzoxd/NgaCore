@@ -40,6 +40,13 @@ public final class SmpCommand implements TabExecutor {
             case "rtp" -> rtp(s, a);
             case "combat" -> combat(s, a);
             case "safezone" -> safezone(s, a);
+            case "deatheffect" -> {
+                if (!(s instanceof Player pl)) {
+                    Msg.send(s, "Players only.");
+                } else {
+                    plugin.deathEffects.play(pl.getLocation().add(0, 1, 0), a.length > 1 ? a[1] : null);
+                }
+            }
             default -> {
                 Msg.send(s, Theme.blue("/smp") + " open the settings menu");
                 Msg.send(s, Theme.blue("/smp reload") + "   " + Theme.blue("/smp itemban") + " <add|remove|list> [material]");
@@ -282,7 +289,8 @@ public final class SmpCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("menu", "reload", "itemban", "grace", "whitelist", "spawn", "rtp", "combat", "safezone", "itemlimit", "maintenance"));
+        if (a.length == 1) out.addAll(List.of("menu", "reload", "itemban", "grace", "whitelist", "spawn", "rtp", "combat", "safezone", "itemlimit", "maintenance", "deatheffect"));
+        else if (a.length == 2 && a[0].equalsIgnoreCase("deatheffect")) out.addAll(plugin.deathEffects.presets());
         else if (a.length == 2 && a[0].equalsIgnoreCase("grace")) out.addAll(List.of("start", "stop"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("spawn")) out.add("delay");
         else if (a.length == 2 && a[0].equalsIgnoreCase("itemlimit")) out.addAll(List.of("add", "list", "remove"));

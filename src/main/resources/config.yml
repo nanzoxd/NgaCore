@@ -34,8 +34,22 @@ cooldowns:
     chorus_fruit:           { enabled: false, seconds: 10.0 }
     firework_rocket:        { enabled: false, seconds: 5.0 }
     trident:                { enabled: false, seconds: 10.0 }
+    string:                 { enabled: false, seconds: 30.0 }   # /string cooldown, see the String section below
   message: "<#FFAA33><item></#FFAA33> <#9babc7>ready in</#9babc7> <#FFE45C><time>s"
   sound: "entity.villager.no"
+
+# ── String (Cooldowns menu: Q switches a row on / off) ────────
+# /string fills every empty slot of your inventory with string. It is on when cooldowns.items.string.enabled is true.
+# String despawn: dropped string is removed instantly (0 seconds) or after that many seconds. It stops string farm lag.
+string-despawn: { enabled: false, seconds: 0.0 }
+string:
+  sound-success: { sound: entity.item.pickup, volume: 1.0, pitch: 1.2 }
+  sound-fail: { sound: entity.villager.no, volume: 1.0, pitch: 1.0 }
+  messages:
+    filled: "<#9babc7>Filled your inventory with <#FFE45C><amount> string</#FFE45C><#9babc7>."
+    no-space: "<#FF5555>No space in your inventory.</#FF5555> <#9babc7>Free a slot first."
+    wait: "<#9babc7>Wait <#FFE45C><time>s</#FFE45C> <#9babc7>before using /string again."
+    disabled: "<#FF5555>/string is disabled.</#FF5555>"
 
 # ── Item ban (also used by the Spear Ban menu)
 # whitelist: custom weapons that stay allowed even when their base item is banned. Add them in /smp -> Spear Ban ->
@@ -182,6 +196,54 @@ random-tp:
   center: spawn                  # spawn, world (the world spawn) or "x,z" such as "0,0"
   world: ""                      # blank = the main world
   tries: 30                      # spots to try before giving up (new players then stay where they are)
+  respawn:
+    enabled: false               # random spawn after death
+    only-without-bed: true       # players with a bed or respawn anchor still respawn there
+    pool: 4                      # spots kept ready, so respawning is instant
+    message: true
+
+# ── Death effects (/smp -> Util -> Death Effects) ─────────────
+# Sounds, particles and fireworks where a player dies. Only players within "radius" blocks hear and see it.
+# preset: one of the names below or RANDOM. Test one with /smp deatheffect <preset>.
+# A step can have: sound (volume, pitch), particle (count, spread, speed, height, block), firework (list of colours,
+# fade, shape BALL|BALL_LARGE|STAR|BURST|CREEPER, flicker, trail) and delay (ticks). Add your own presets freely.
+death-effects:
+  enabled: false
+  preset: SOUL_FIREWORK
+  radius: 40
+  presets:
+    WITHER:
+      - { sound: entity.wither.spawn, volume: 0.9, pitch: 1.0 }
+      - { particle: SOUL_FIRE_FLAME, count: 90, spread: 0.5, speed: 0.08 }
+    GLASS:
+      - { sound: block.glass.break, volume: 1.2, pitch: 0.9 }
+      - { sound: block.glass.break, volume: 1.0, pitch: 1.4, delay: 3 }
+      - { particle: BLOCK, block: GLASS, count: 80, spread: 0.6, speed: 0.1 }
+    SOUL_FIREWORK:
+      - { sound: particle.soul_escape, volume: 1.0, pitch: 0.8 }
+      - { particle: SOUL, count: 50, spread: 0.4, speed: 0.06 }
+      - { firework: ["#3FA9FF", "#9AD7FF"], fade: ["#FFFFFF"], shape: BALL_LARGE, flicker: true, delay: 8 }
+      - { sound: entity.firework_rocket.twinkle, volume: 1.0, pitch: 0.9, delay: 8 }
+    WITHER_GLASS:
+      - { sound: entity.wither.spawn, volume: 0.8, pitch: 1.1 }
+      - { sound: block.glass.break, volume: 1.2, pitch: 0.8, delay: 6 }
+      - { particle: SOUL_FIRE_FLAME, count: 70, spread: 0.5, speed: 0.07 }
+      - { particle: BLOCK, block: GLASS, count: 70, spread: 0.7, speed: 0.12, delay: 6 }
+    THUNDER_SOUL:
+      - { sound: entity.lightning_bolt.thunder, volume: 1.0, pitch: 1.0 }
+      - { particle: ELECTRIC_SPARK, count: 60, spread: 0.6, speed: 0.3 }
+      - { particle: SOUL, count: 40, spread: 0.5, speed: 0.05, delay: 4 }
+    BLUE_BURST:
+      - { sound: entity.firework_rocket.large_blast, volume: 1.2, pitch: 0.9 }
+      - { firework: ["#2D6BFF", "#7FD6FF"], shape: STAR, trail: true }
+      - { particle: SOUL_FIRE_FLAME, count: 60, spread: 0.7, speed: 0.1, delay: 2 }
+    SCULK:
+      - { sound: entity.warden.sonic_boom, volume: 0.8, pitch: 1.3 }
+      - { particle: SCULK_SOUL, count: 60, spread: 0.5, speed: 0.06 }
+    ENDER:
+      - { sound: entity.enderman.teleport, volume: 1.0, pitch: 0.6 }
+      - { sound: block.beacon.deactivate, volume: 1.0, pitch: 0.8, delay: 4 }
+      - { particle: PORTAL, count: 120, spread: 0.6, speed: 0.8 }
 
 # ── Staff tools (/vanish /freeze /invsee /endersee) ───────────
 # Vanish hides you from players, the tab list, name completion, the server list, /list and join/leave messages.
@@ -319,10 +381,10 @@ chat:
     pm-nobody: "<#9babc7>Nobody to reply to."
     pm-sent: "<#850120>[MSG] <#cdd5e3>you <#9babc7>→ <#55B8FF><target><#9babc7>: <#cdd5e3><message>"
     pm-received: "<#850120>[MSG] <#55B8FF><sender> <#9babc7>→ <#cdd5e3>you<#9babc7>: <#cdd5e3><message>"
-    join: "<#55FF7F>→ <phead><player> joined"
-    leave: "<#FF5555>← <phead><player> left"
-    join-bracket: "<#55FF7F>[+] <phead><player> joined"
-    leave-bracket: "<#FF5555>[-] <phead><player> left"
+    join: "<#55FF7F>→ <phead><white><player></white> joined"
+    leave: "<#FF5555>← <phead><white><player></white> left"
+    join-bracket: "<#55FF7F>[+] <phead><white><player></white> joined"
+    leave-bracket: "<#FF5555>[-] <phead><white><player></white> left"
   sounds:
     mention:         { sound: "block.note_block.chime", volume: 1.0, pitch: 1.6 }
     private-message: { sound: "block.note_block.bell",  volume: 1.0, pitch: 1.4 }

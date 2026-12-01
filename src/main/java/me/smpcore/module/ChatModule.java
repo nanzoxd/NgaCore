@@ -357,7 +357,7 @@ public final class ChatModule implements Listener {
 
     /** Player head sprite (with a trailing space) for chat text, empty if heads are off or unsupported. */
     private Component head(Player p) {
-        return c().getBoolean("chat.heads.enabled", true) ? Heads.of(p.getUniqueId()) : Component.empty();
+        return c().getBoolean("chat.heads.enabled", true) ? Heads.of(p) : Component.empty();
     }
 
     // ---------------------------------------------------------------- private messages
@@ -396,6 +396,7 @@ public final class ChatModule implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         combat.remove(e.getPlayer().getUniqueId());
         if (on("chat.join-leave.enabled")) {
+            Heads.ensure(e.getPlayer());
             e.joinMessage(Theme.MM.deserialize(Papi.apply(e.getPlayer(), text(joinLeaveKey("join"))), joinLeaveResolver(e.getPlayer())));
         }
     }
@@ -411,6 +412,7 @@ public final class ChatModule implements Listener {
         combat.remove(id);
         lastHit.remove(id);
         legacyFormat.remove(id);
+        Heads.forget(id);
         if (on("chat.join-leave.enabled")) {
             e.quitMessage(Theme.MM.deserialize(Papi.apply(e.getPlayer(), text(joinLeaveKey("leave"))), joinLeaveResolver(e.getPlayer())));
         }
