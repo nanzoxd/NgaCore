@@ -116,7 +116,7 @@ public final class Heads {
         static Component build(UUID id, String name, String value, String sig) {
             var b = net.kyori.adventure.text.object.ObjectContents.playerHead().id(id).name(name);
             if (value != null) {
-                b.profileProperty(net.kyori.adventure.text.object.PlayerHeadObjectContents.ProfileProperty
+                b.profileProperty(net.kyori.adventure.text.object.PlayerHeadObjectContents
                         .property("textures", value, sig));
             }
             return Component.text().color(NamedTextColor.WHITE)
