@@ -1,5 +1,5 @@
 name: SMPCore
-softdepend: [WorldGuard, ProtocolLib, PlaceholderAPI, Teams, SkinsRestorer]
+softdepend: [WorldGuard, ProtocolLib, packetevents, PlaceholderAPI, Teams, SkinsRestorer]
 version: '${project.version}'
 main: me.smpcore.SMPCore
 api-version: '1.21'
