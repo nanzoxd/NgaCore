@@ -57,6 +57,8 @@ public final class SMPCore extends JavaPlugin {
     public me.smpcore.module.AntiWaterFightModule antiWater;
     public me.smpcore.module.DeathEffectsModule deathEffects;
     public me.smpcore.module.StringModule stringTools;
+    public me.smpcore.module.ModBlockerModule modBlocker;
+    public me.smpcore.module.RestartModule restart;
 
     @Override
     public void onEnable() {
@@ -157,6 +159,28 @@ public final class SMPCore extends JavaPlugin {
         me.smpcore.command.AnnounceCommand ac = new me.smpcore.command.AnnounceCommand(this);
         bind("announce", ac);
         bind("broadcast", ac);
+
+        modBlocker = new me.smpcore.module.ModBlockerModule(this);
+        pm.registerEvents(modBlocker, this);
+        restart = new me.smpcore.module.RestartModule(this);
+        pm.registerEvents(restart, this);
+        bind("restart", new me.smpcore.command.RestartCommand(this));
+        bind("enchant", new me.smpcore.command.EnchantCommand(this));
+        // Spigot / vanilla already own these labels: make sure ours win (same idea as /ban)
+        for (String n : new String[] {"restart", "enchant"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc == null) continue;
+            try {
+                getServer().getCommandMap().getKnownCommands().put(n, pc);
+            } catch (Throwable t) {
+                getLogger().warning("Could not take over /" + n + ": " + t);
+            }
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        if (restart != null) restart.onShutdown();
     }
 
     /** Servers upgrading from 1.1.x still have the old gray prefix saved: switch it to the new [ꜱᴍᴘ] one. */
@@ -341,6 +365,7 @@ public final class SMPCore extends JavaPlugin {
         combat.load();
         netherite.load();
         punish.load();
+        modBlocker.load();
         dragon.applyAll();
         xaero.applyAll();
     }

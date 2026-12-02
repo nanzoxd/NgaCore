@@ -509,3 +509,46 @@ tweaks:
   apple-chance: 0.005
   heavy-core-drop: false
   heavy-core-chance: 0.02
+
+# ── Mod Blocker ───────────────────────────────────────────────
+# Blocks client mods by their real identifier (the plugin-channel namespace the mod registers, e.g. "wurst:init" -> wurst),
+# so renaming the jar or the mod does nothing. Add and remove entries in /smp > Mod Blocker (dialogs).
+# Entries match case-insensitively and ignore - _ and spaces: "meteor-client" = "Meteor Client". "namespace:channel" blocks one channel.
+# Players with smpcore.modblocker.bypass are never checked. Placeholders: <player> <mods> <appeal>
+mod-blocker:
+  enabled: true
+  check-delay-ticks: 40        # second check after join (channels are not registered instantly)
+  check-brand: true            # also compare the client brand ("fabric", "forge", "wurst" ...)
+  notify-staff: true           # tell online admins when someone is turned away
+  blocked: []
+  screen:
+    - "<bold><#FF5555>ᴍᴏᴅ ʙʟᴏᴄᴋᴇʀ</#FF5555></bold>"
+    - ""
+    - "<bold><gradient:#9babc7:#6981ab>ʙʟᴏᴄᴋᴇᴅ ᴍᴏᴅꜱ</gradient> <#FF5555><mods></#FF5555></bold>"
+    - ""
+    - "<bold><gradient:#cdd5e3:#9babc7>ʀᴇᴍᴏᴠᴇ ᴛʜᴇᴍ ᴀɴᴅ ᴊᴏɪɴ ᴀɢᴀɪɴ</gradient></bold>"
+
+# ── Server restart ────────────────────────────────────────────
+# /restart <time> (5m, 90s, 1h30m), /restart cancel, /restart status. Needs smpcore.restart.
+restart:
+  # spigot = Spigot's restart (uses the restart script in spigot.yml, stops the server if there is none)
+  # stop   = plain stop, let your panel / start script bring it back
+  method: spigot
+  stop-delay-ticks: 20         # wait after the kick screens before restarting
+  bossbar: true
+  # Every way of stopping the server (/restart now, console "stop", /stop, panel stop button) first kicks everyone
+  # with the screen below, so nobody sees "Server closed" and nobody is cut off mid-save.
+  graceful-stop: true
+  kick-on-shutdown: true
+  sound:                       # played at 5, 4, 3, 2, 1 (nothing earlier)
+    sound: "block.note_block.pling"
+    volume: 1.0
+    pitch: 1.0
+    last-pitch: 2.0            # the final second
+  warn-message: "<#FFAA33><bold>[ᴡᴀʀɴɪɴɢ]</bold></#FFAA33> <#9babc7>Restarting in <#FFE45C><time></#FFE45C>"
+  cancel-message: "<#55FF7F><bold>[ɪɴꜰᴏ]</bold></#55FF7F> <#9babc7>The restart was <#55FF7F>cancelled</#55FF7F>."
+  # Shown to everyone when the countdown ends (and to anyone who tries to join while the server restarts).
+  screen:
+    - "<bold><#FFAA55>ꜱᴇʀᴠᴇʀ ʀᴇꜱᴛᴀʀᴛɪɴɢ</#FFAA55></bold>"
+    - ""
+    - "<bold><#FFD59A>ʙᴀᴄᴋ ɪɴ ᴀ ᴍɪɴᴜᴛᴇ – ꜱᴇᴇ ʏᴏᴜ ꜱᴏᴏɴ!</#FFD59A></bold>"

@@ -1,0 +1,254 @@
+package me.smpcore.module;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import me.smpcore.SMPCore;
+import me.smpcore.util.Msg;
+import me.smpcore.util.Theme;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRegisterChannelEvent;
+
+/**
+ * Mod Blocker. Client mods announce themselves through plugin channels ("wurst:init", "xaerominimap:main" ...). The part before
+ * the colon is the mod's real identifier and it does not change when a player renames the jar or the mod, so that is what is
+ * matched (ignoring case and - _ spaces). The client brand is compared as well.
+ * Players who get turned away are remembered in modblocker.yml for the attempts menu.
+ */
+public final class ModBlockerModule implements Listener {
+    public static final String BYPASS = "smpcore.modblocker.bypass";
+
+    /** One player who tried to join with blocked mods. */
+    public record Attempt(UUID uuid, String name, List<String> mods, String brand, long last, int count) {}
+
+    private static final Set<String> ALWAYS_OK = Set.of("minecraft", "paper", "bukkit", "spigot", "bungeecord", "velocity");
+
+    private final SMPCore plugin;
+    private final File file;
+    private final Map<UUID, Attempt> attempts = new LinkedHashMap<>();
+    private final Set<UUID> turnedAway = new HashSet<>();
+
+    public ModBlockerModule(SMPCore plugin) {
+        this.plugin = plugin;
+        this.file = new File(plugin.getDataFolder(), "modblocker.yml");
+        load();
+    }
+
+    // ---------------------------------------------------------------- storage
+
+    public synchronized void load() {
+        attempts.clear();
+        if (!file.exists()) return;
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        ConfigurationSection s = y.getConfigurationSection("attempts");
+        if (s == null) return;
+        for (String k : s.getKeys(false)) {
+            ConfigurationSection a = s.getConfigurationSection(k);
+            if (a == null) continue;
+            try {
+                UUID id = UUID.fromString(k);
+                attempts.put(id, new Attempt(id, a.getString("name", "?"), new ArrayList<>(a.getStringList("mods")),
+                        a.getString("brand", ""), a.getLong("last"), a.getInt("count", 1)));
+            } catch (IllegalArgumentException ignored) {
+                // broken uuid, skip
+            }
+        }
+    }
+
+    private synchronized void save() {
+        YamlConfiguration y = new YamlConfiguration();
+        for (Attempt a : attempts.values()) {
+            String p = "attempts." + a.uuid();
+            y.set(p + ".name", a.name());
+            y.set(p + ".mods", a.mods());
+            y.set(p + ".brand", a.brand());
+            y.set(p + ".last", a.last());
+            y.set(p + ".count", a.count());
+        }
+        try {
+            y.save(file);
+        } catch (IOException ex) {
+            plugin.getLogger().warning("Could not save modblocker.yml: " + ex.getMessage());
+        }
+    }
+
+    // ---------------------------------------------------------------- blocked list (config.yml)
+
+    public boolean enabled() {
+        return plugin.getConfig().getBoolean("mod-blocker.enabled", true);
+    }
+
+    public List<String> blocked() {
+        List<String> out = new ArrayList<>(plugin.getConfig().getStringList("mod-blocker.blocked"));
+        out.sort(String.CASE_INSENSITIVE_ORDER);
+        return out;
+    }
+
+    private static String norm(String s) {
+        return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    /** @return false when it was empty or already blocked */
+    public boolean add(String id) {
+        String v = id == null ? "" : id.trim().toLowerCase(Locale.ROOT).replace(' ', '-');
+        if (norm(v).isEmpty() || ALWAYS_OK.contains(v)) return false;
+        List<String> list = new ArrayList<>(plugin.getConfig().getStringList("mod-blocker.blocked"));
+        for (String s : list) if (norm(s).equals(norm(v)) && s.contains(":") == v.contains(":")) return false;
+        list.add(v);
+        plugin.getConfig().set("mod-blocker.blocked", list);
+        plugin.saveConfig();
+        // someone who is online right now with that mod is caught immediately
+        for (Player p : Bukkit.getOnlinePlayers()) check(p, null);
+        return true;
+    }
+
+    /** @return false when it wasn't in the list */
+    public boolean remove(String id) {
+        List<String> list = new ArrayList<>(plugin.getConfig().getStringList("mod-blocker.blocked"));
+        boolean gone = list.removeIf(s -> s.equalsIgnoreCase(id));
+        if (gone) {
+            plugin.getConfig().set("mod-blocker.blocked", list);
+            plugin.saveConfig();
+        }
+        return gone;
+    }
+
+    // ---------------------------------------------------------------- attempts
+
+    public synchronized List<Attempt> attempts() {
+        List<Attempt> out = new ArrayList<>(attempts.values());
+        out.sort(Comparator.comparingLong(Attempt::last).reversed());
+        return out;
+    }
+
+    public synchronized Attempt attempt(UUID id) {
+        return attempts.get(id);
+    }
+
+    public synchronized void clear(UUID id) {
+        if (attempts.remove(id) != null) save();
+    }
+
+    public synchronized void clearAll() {
+        attempts.clear();
+        save();
+    }
+
+    private synchronized void record(Player p, List<String> mods, String brand) {
+        Attempt old = attempts.get(p.getUniqueId());
+        Set<String> all = new LinkedHashSet<>();
+        if (old != null) all.addAll(old.mods());
+        all.addAll(mods);
+        attempts.put(p.getUniqueId(), new Attempt(p.getUniqueId(), p.getName(), new ArrayList<>(all), brand == null ? "" : brand,
+                System.currentTimeMillis(), old == null ? 1 : old.count() + 1));
+        save();
+    }
+
+    // ---------------------------------------------------------------- detection
+
+    /** The blocked entries this set of plugin channels (and the client brand) trips. */
+    public List<String> findBlocked(Collection<String> channels, String brand) {
+        Set<String> hits = new LinkedHashSet<>();
+        boolean useBrand = plugin.getConfig().getBoolean("mod-blocker.check-brand", true);
+        for (String b : blocked()) {
+            String nb = norm(b);
+            if (nb.isEmpty()) continue;
+            boolean full = b.contains(":");
+            for (String ch : channels) {
+                String ns = ch.contains(":") ? ch.substring(0, ch.indexOf(':')) : ch;
+                if (ALWAYS_OK.contains(ns.toLowerCase(Locale.ROOT))) continue;
+                String nns = norm(ns);
+                boolean hit = full ? norm(ch).equals(nb)
+                        : nns.equals(nb) || norm(ch).equals(nb) || (nb.length() >= 5 && nns.startsWith(nb));
+                if (hit) {
+                    hits.add(b);
+                    break;
+                }
+            }
+            if (!full && useBrand && brand != null && nb.length() >= 3 && norm(brand).contains(nb)) hits.add(b);
+        }
+        return new ArrayList<>(hits);
+    }
+
+    private void check(Player p, String extraChannel) {
+        if (!enabled() || !p.isOnline() || p.hasPermission(BYPASS) || turnedAway.contains(p.getUniqueId())) return;
+        Set<String> channels = new LinkedHashSet<>(p.getListeningPluginChannels());
+        if (extraChannel != null) channels.add(extraChannel);
+        String brand = null;
+        try {
+            brand = p.getClientBrandName();
+        } catch (Throwable ignored) {
+            // older API
+        }
+        List<String> hits = findBlocked(channels, brand);
+        if (!hits.isEmpty()) turnAway(p, hits, brand);
+    }
+
+    private void turnAway(Player p, List<String> mods, String brand) {
+        if (!turnedAway.add(p.getUniqueId())) return;
+        record(p, mods, brand);
+        plugin.getLogger().info(p.getName() + " was turned away: blocked mods " + String.join(", ", mods));
+        if (plugin.getConfig().getBoolean("mod-blocker.notify-staff", true)) {
+            for (Player a : Bukkit.getOnlinePlayers()) {
+                if (a != p && a.hasPermission("smpcore.admin")) {
+                    Msg.send(a, Theme.red(Theme.smallCaps("Mod Blocker")) + " " + Theme.yellow(Theme.esc(p.getName()))
+                            + " tried to join with " + Theme.red(Theme.esc(String.join(", ", mods))));
+                }
+            }
+        }
+        p.kick(screen(p, mods));
+    }
+
+    public Component screen(Player p, List<String> mods) {
+        TagResolver r = TagResolver.resolver(
+                Placeholder.unparsed("player", p == null ? "" : p.getName()),
+                Placeholder.unparsed("mods", String.join(", ", mods)),
+                Placeholder.unparsed("appeal", plugin.getConfig().getString("tempban.appeal", "")));
+        List<Component> lines = new ArrayList<>();
+        for (String l : plugin.getConfig().getStringList("mod-blocker.screen")) lines.add(Theme.MM.deserialize(l, r));
+        return Component.join(JoinConfiguration.newlines(), lines);
+    }
+
+    @EventHandler
+    public void onRegister(PlayerRegisterChannelEvent e) {
+        Player p = e.getPlayer();
+        String ch = e.getChannel();
+        Bukkit.getScheduler().runTask(plugin, () -> check(p, ch));
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        turnedAway.remove(p.getUniqueId());
+        long delay = Math.max(1, plugin.getConfig().getLong("mod-blocker.check-delay-ticks", 40));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> check(p, null), delay);
+    }
+
+    /** Turned-away players leave silently. Runs after the chat module has set its own leave message. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent e) {
+        if (turnedAway.remove(e.getPlayer().getUniqueId())) e.quitMessage(null);
+    }
+}

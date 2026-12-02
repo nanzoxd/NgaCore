@@ -180,6 +180,8 @@ public final class Features {
                 sw(Category.UTIL, Material.NOTE_BLOCK, "Kill Sound", "Killers hear a sound on every player kill.", "kill-sound"),
                 sw(Category.UTIL, Material.EXPERIENCE_BOTTLE, "XP Clumps", "Nearby XP orbs merge into one.", "xp-clumps"),
                 sw(Category.UTIL, Material.APPLE, "Apple Drops", "Oak leaves drop apples more often.", "apple-drops"),
-                sw(Category.UTIL, Material.HEAVY_CORE, "Heavy Core Drop", "Ravagers can drop a heavy core.", "heavy-core-drop"));
+                sw(Category.UTIL, Material.HEAVY_CORE, "Heavy Core Drop", "Ravagers can drop a heavy core.", "heavy-core-drop"),
+                new Feature(Category.ADMIN, Material.SHIELD, "Mod Blocker", "Block client mods by their real id.", "mod-blocker.enabled",
+                        (p, back) -> new ModBlockerMenu(plugin, p, back).open()));
     }
 }

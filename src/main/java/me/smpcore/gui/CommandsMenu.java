@@ -60,6 +60,8 @@ public final class CommandsMenu extends PagedGui<CommandsMenu.Cmd> {
             new Cmd(Material.TOTEM_OF_UNDYING, "/pardon <player>", "Unban a player (replaces the vanilla /pardon).", "smpcore.tempban", null, null),
             new Cmd(Material.CLOCK, "/tempban <ban|unban|list|history|gui>", "Temporary bans with a GUI and custom messages.", "smpcore.tempban", null, "/tban"),
             new Cmd(Material.IRON_BARS, "/punish <player>", "Open the punish menu: ban, mute, kick, warn.", "smpcore.tempban", null, null),
+            new Cmd(Material.CLOCK, "/restart <time|cancel|status>", "Restart the server after a countdown with a BossBar, chat warnings and sounds.", "smpcore.restart", null, null),
+            new Cmd(Material.ENCHANTED_BOOK, "/enchant remove <enchantment|all> [player]", "Remove one enchantment (vanilla or custom) or all of them from the held item.", "smpcore.enchant.remove", null, null),
             // settings
             new Cmd(Material.COMPARATOR, "/smp", "Open this settings menu.", "smpcore.admin", null, "/smpcore, /smpsettings"),
             new Cmd(Material.REDSTONE, "/settings", "Open this settings menu (same as /smp).", "smpcore.admin", null, null),

@@ -186,6 +186,11 @@ public final class FeatureListMenu extends PagedGui<Feature> {
                         Theme.yellow(CommandsMenu.all(plugin).size()) + " " + Theme.c(Theme.DIM, "commands"),
                         Lore.open()).build(),
                 e -> new CommandsMenu(plugin, viewer, () -> this).open());
+        set(7, Items.of(Material.SHIELD).name("Mod Blocker")
+                .lore(Theme.c(Theme.MID, "Block client mods by their real id."),
+                        Theme.yellow(plugin.modBlocker.blocked().size()) + " " + Theme.c(Theme.DIM, "blocked"),
+                        Theme.state(cfg().getBoolean("mod-blocker.enabled")), Lore.open()).glow(cfg().getBoolean("mod-blocker.enabled")).build(),
+                e -> new ModBlockerMenu(plugin, viewer, () -> this).open());
         set(46, Items.of(Material.SPYGLASS).name("Search")
                 .lore(query.isEmpty() ? "Find a feature by name." : "Showing " + Theme.blue(Theme.esc(query))).build(), e -> {
             viewer.closeInventory();

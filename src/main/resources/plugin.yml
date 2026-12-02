@@ -97,6 +97,13 @@ commands:
     usage: /broadcast <message>
     aliases: [bc, bcast]
     permission: smpcore.broadcast
+  restart:
+    description: Schedule a server restart with a countdown.
+    usage: /restart <time|cancel|status>
+    permission: smpcore.restart
+  enchant:
+    description: Vanilla /enchant plus /enchant remove.
+    usage: /enchant <player> <enchantment> [level] | /enchant remove <enchantment|all> [player]
 permissions:
   smpcore.announce:
     description: Use /announce.
@@ -178,3 +185,12 @@ permissions:
   smpcore.maintenance.bypass:
     description: Join while maintenance mode is on.
     default: op
+  smpcore.restart:
+    description: Use /restart.
+    default: op
+  smpcore.enchant.remove:
+    description: Use /enchant remove.
+    default: op
+  smpcore.modblocker.bypass:
+    description: Never checked by the Mod Blocker.
+    default: false

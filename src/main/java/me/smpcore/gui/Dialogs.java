@@ -84,4 +84,21 @@ public final class Dialogs {
         ActionButton exit = button(exitLabel(back != null), null, back);
         p.showDialog(Dialog.create(f -> f.empty().base(base).type(DialogType.multiAction(buttons, exit, columns))));
     }
+
+    /** A text box plus a Save button (the callback gets the typed text) and Back. */
+    public static void input(Player p, String title, List<String> body, String label, String initial,
+                             Consumer<String> onSave, Runnable back) {
+        DialogInput input = DialogInput.text("t", Theme.parse(label)).initial(initial == null ? "" : initial)
+                .maxLength(64).width(300).build();
+        DialogBase base = DialogBase.builder(Theme.title(title)).canCloseWithEscape(true)
+                .body(bodyOf(body)).inputs(List.of(input)).build();
+        List<ActionButton> buttons = new ArrayList<>();
+        buttons.add(ActionButton.create(Theme.parse(Theme.green("Save")), null, 150,
+                DialogAction.customClick((view, audience) -> {
+                    String v = view.getText("t");
+                    onSave.accept(v == null ? "" : v.trim());
+                }, CB)));
+        ActionButton exit = button(exitLabel(back != null), null, back);
+        p.showDialog(Dialog.create(f -> f.empty().base(base).type(DialogType.multiAction(buttons, exit, 1))));
+    }
 }
