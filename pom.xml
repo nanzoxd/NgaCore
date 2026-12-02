@@ -21,6 +21,10 @@
       <id>dmulloy2-repo</id>
       <url>https://repo.dmulloy2.net/repository/public/</url>
     </repository>
+    <repository>
+      <id>codemc-releases</id>
+      <url>https://repo.codemc.io/repository/maven-releases/</url>
+    </repository>
   </repositories>
 
   <dependencies>
@@ -35,6 +39,13 @@
       <groupId>com.comphenix.protocol</groupId>
       <artifactId>ProtocolLib</artifactId>
       <version>5.3.0</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- optional: only used by the keybind probes (fake sign check), SMPCore runs without it -->
+    <dependency>
+      <groupId>com.github.retrooper</groupId>
+      <artifactId>packetevents-spigot</artifactId>
+      <version>2.9.5</version>
       <scope>provided</scope>
     </dependency>
   </dependencies>
