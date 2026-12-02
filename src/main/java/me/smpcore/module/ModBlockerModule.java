@@ -207,18 +207,34 @@ public final class ModBlockerModule implements Listener {
     }
 
     private void turnAway(Player p, List<String> mods, String brand) {
-        if (!turnedAway.add(p.getUniqueId())) return;
+        turnAway(p, mods, brand, true);
+    }
+
+    private void turnAway(Player p, List<String> mods, String brand, boolean kick) {
+        if (kick && !turnedAway.add(p.getUniqueId())) return;
         record(p, mods, brand);
-        plugin.getLogger().info(p.getName() + " was turned away: blocked mods " + String.join(", ", mods));
+        plugin.getLogger().info(p.getName() + (kick ? " was turned away" : " was flagged") + ": blocked mods " + String.join(", ", mods));
         if (plugin.getConfig().getBoolean("mod-blocker.notify-staff", true)) {
             for (Player a : Bukkit.getOnlinePlayers()) {
                 if (a != p && a.hasPermission("smpcore.admin")) {
                     Msg.send(a, Theme.red(Theme.smallCaps("Mod Blocker")) + " " + Theme.yellow(Theme.esc(p.getName()))
-                            + " tried to join with " + Theme.red(Theme.esc(String.join(", ", mods))));
+                            + (kick ? " tried to join with " : " is using ") + Theme.red(Theme.esc(String.join(", ", mods))));
                 }
             }
         }
-        p.kick(screen(p, mods));
+        if (kick) p.kick(screen(p, mods));
+    }
+
+    /** Called by the keybinding probes: the player has these mods. Kicks unless mod-blocker.probes.kick is false. */
+    public void flag(Player p, List<String> mods) {
+        if (mods.isEmpty() || !p.isOnline() || p.hasPermission(BYPASS)) return;
+        String brand = null;
+        try {
+            brand = p.getClientBrandName();
+        } catch (Throwable ignored) {
+            // older API
+        }
+        turnAway(p, mods, brand, plugin.getConfig().getBoolean("mod-blocker.probes.kick", true));
     }
 
     public Component screen(Player p, List<String> mods) {

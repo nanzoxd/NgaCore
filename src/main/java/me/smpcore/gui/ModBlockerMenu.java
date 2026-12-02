@@ -69,6 +69,13 @@ public final class ModBlockerMenu extends PagedGui<String> {
                 .lore(Theme.c(Theme.DIM, "Opens a dialog: type the mod id."), " ", Lore.open()).glow(true).build(),
                 e -> addDialog(""));
         toggleButton(46, Material.LEVER, "Mod blocker", "mod-blocker.enabled", "Master switch.");
+        List<String> probeLore = new java.util.ArrayList<>();
+        for (String l : ProbeMenu.blockedLines(plugin.keybindProbes.mods())) probeLore.add(Theme.c(Theme.DIM, l));
+        probeLore.add(Theme.c(Theme.DIM, "Finds mods that send nothing to the server."));
+        probeLore.add(" ");
+        probeLore.add(Lore.open());
+        set(47, Items.of(Material.TRIPWIRE_HOOK).name(Theme.orange("Keybinding probes")).lore(probeLore).build(),
+                e -> new ProbeMenu(plugin, viewer, () -> this).open());
         int n = plugin.modBlocker.attempts().size();
         set(52, Items.of(Material.PLAYER_HEAD).name(Theme.orange("Blocked attempts"))
                 .lore(Theme.yellow(n) + " " + Theme.c(Theme.DIM, n == 1 ? "player was turned away" : "players were turned away"),

@@ -521,6 +521,53 @@ mod-blocker:
   check-brand: true            # also compare the client brand ("fabric", "forge", "wurst" ...)
   notify-staff: true           # tell online admins when someone is turned away
   blocked: []
+  # Keybinding probes: finds mods that never announce themselves (Freecam, Freelook, X-ray ...). For a moment a sign screen
+  # opens on the player's client asking "what is the key <key>?". A client with the mod answers with the real key name.
+  # Add your own in /smp -> Mod Blocker -> Keybinding probes, or /smp modprobe add <key> | <mod name>.
+  # Some mods (FriendGuard) use plain text with spaces as the key; type it exactly as shown in Options > Controls.
+  # To find a mod's keys: open its jar like a zip, look in assets/<modid>/lang/en_us.json for entries that start with "key.".
+  probes:
+    enabled: true
+    scan-on-join: true
+    join-delay-ticks: 40         # wait after join before the scan
+    open-delay-ticks: 3          # sign data must reach the client before the screen opens
+    close-delay-ticks: 6         # how long the screen stays open (raise on high ping)
+    timeout-ticks: 100           # no answer after this long counts as "no answer"
+    kick: true                   # false = only tell staff and record the attempt
+    alert-no-response: true      # tell staff when a client never answers (sign screen blocked, or lag)
+    list:
+      - { key: "key.wurst.zoom", mod: "Wurst", enabled: true }
+      - { key: "key.wurst.sprint", mod: "Wurst", enabled: true }
+      - { key: "key.wurst.sneak", mod: "Wurst", enabled: true }
+      - { key: "key.wurst.gui", mod: "Wurst", enabled: true }
+      - { key: "key.wurst.rightclick", mod: "Wurst", enabled: true }
+      - { key: "key.meteor-client.open-gui", mod: "Meteor Client", enabled: true }
+      - { key: "key.meteor-client.toggle-module", mod: "Meteor Client", enabled: true }
+      - { key: "key.meteor-client.return-to-setup", mod: "Meteor Client", enabled: true }
+      - { key: "key.freecam.toggle", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod-key-1", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod-key-2", mod: "Freecam", enabled: true }
+      - { key: "key.baritone.pathToggle", mod: "Baritone", enabled: true }
+      - { key: "key.baritone.proc", mod: "Baritone", enabled: true }
+      - { key: "key.baritone.selectCancel", mod: "Baritone", enabled: true }
+      - { key: "key.seedcrackerx.open_menu", mod: "SeedCrackerX", enabled: true }
+      - { key: "key.seedcrackerx.gui", mod: "SeedCrackerX", enabled: true }
+      - { key: "key.seedcrackerx.data_dump", mod: "SeedCrackerX", enabled: true }
+      - { key: "key.seedcracker.open_menu", mod: "SeedCracker", enabled: true }
+      - { key: "key.seedcracker.data_storage", mod: "SeedCracker", enabled: true }
+      - { key: "key.seedcracker.reset", mod: "SeedCracker", enabled: true }
+      - { key: "key.liquidbounce.open_gui", mod: "LiquidBounce", enabled: true }
+      - { key: "key.liquidbounce.clickgui", mod: "LiquidBounce", enabled: true }
+      - { key: "key.liquidbounce.hide_client", mod: "LiquidBounce", enabled: true }
+      - { key: "key.xray.toggle", mod: "XRay Mod", enabled: true }
+      - { key: "key.xray.texture", mod: "XRay Mod", enabled: true }
+      - { key: "key.desc.mace_attack_assistance", mod: "Mace Attack Assistance", enabled: true }
+      - { key: "key.crystalcore.toggle", mod: "CrystalCore", enabled: true }
+      - { key: "key.chestesp.toggle", mod: "ChestESP", enabled: true }
+      - { key: "Add/Remove Players to Protected List", mod: "FriendGuard", enabled: true }
+      - { key: "Clear Protected List", mod: "FriendGuard", enabled: true }
+      - { key: "key.playeresp.toggle_hitbox", mod: "PlayerESP", enabled: true }
+      - { key: "key.playeresp.open_config", mod: "PlayerESP", enabled: true }
   screen:
     - "<bold><#FF5555>ᴍᴏᴅ ʙʟᴏᴄᴋᴇʀ</#FF5555></bold>"
     - ""

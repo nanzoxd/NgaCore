@@ -58,6 +58,7 @@ public final class SMPCore extends JavaPlugin {
     public me.smpcore.module.DeathEffectsModule deathEffects;
     public me.smpcore.module.StringModule stringTools;
     public me.smpcore.module.ModBlockerModule modBlocker;
+    public me.smpcore.module.KeybindProbeModule keybindProbes;
     public me.smpcore.module.RestartModule restart;
 
     @Override
@@ -162,6 +163,8 @@ public final class SMPCore extends JavaPlugin {
 
         modBlocker = new me.smpcore.module.ModBlockerModule(this);
         pm.registerEvents(modBlocker, this);
+        keybindProbes = new me.smpcore.module.KeybindProbeModule(this, modBlocker);
+        pm.registerEvents(keybindProbes, this);
         restart = new me.smpcore.module.RestartModule(this);
         pm.registerEvents(restart, this);
         bind("restart", new me.smpcore.command.RestartCommand(this));
@@ -180,6 +183,7 @@ public final class SMPCore extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (keybindProbes != null) keybindProbes.shutdown();
         if (restart != null) restart.onShutdown();
     }
 

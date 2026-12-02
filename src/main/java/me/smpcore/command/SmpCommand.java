@@ -40,6 +40,7 @@ public final class SmpCommand implements TabExecutor {
             case "rtp" -> rtp(s, a);
             case "combat" -> combat(s, a);
             case "safezone" -> safezone(s, a);
+            case "modprobe" -> modprobe(s, a);
             case "deatheffect" -> {
                 if (!(s instanceof Player pl)) {
                     Msg.send(s, "Players only.");
@@ -50,6 +51,7 @@ public final class SmpCommand implements TabExecutor {
             default -> {
                 Msg.send(s, Theme.blue("/smp") + " open the settings menu");
                 Msg.send(s, Theme.blue("/smp reload") + "   " + Theme.blue("/smp itemban") + " <add|remove|list> [material]");
+                Msg.send(s, Theme.blue("/smp modprobe") + " <add|remove|list|mods|scan> ...");
             }
         }
         return true;
@@ -286,10 +288,64 @@ public final class SmpCommand implements TabExecutor {
         Msg.send(s, (add ? Theme.red("Banned ") : Theme.green("Allowed ")) + Theme.pretty(m.name()) + ".");
     }
 
+    /** /smp modprobe add <key> | <mod name>  ·  remove <key or mod name>  ·  list  ·  mods  ·  scan <player> */
+    private void modprobe(CommandSender s, String[] a) {
+        String sub = a.length > 1 ? a[1].toLowerCase() : "";
+        String rest = a.length > 2 ? String.join(" ", java.util.Arrays.copyOfRange(a, 2, a.length)) : "";
+        switch (sub) {
+            case "add" -> {
+                if (rest.isEmpty()) {
+                    Msg.send(s, "Usage " + Theme.blue("/smp modprobe add <key> | <mod name>"));
+                    Msg.send(s, "e.g. " + Theme.yellow("key.freecam.toggle | Freecam") + " or " + Theme.yellow("Clear Protected List | FriendGuard"));
+                    return;
+                }
+                String[] e = me.smpcore.module.KeybindProbeModule.parseEntry(rest);
+                if (plugin.keybindProbes.add(e[0], e[1])) Msg.send(s, "Added probe " + Theme.yellow(Theme.esc(e[0])) + ".");
+                else Msg.send(s, Theme.red("Invalid key, or it is already in the list.") + " Use the key's exact name, then | and the mod name.");
+            }
+            case "remove" -> {
+                if (rest.isEmpty()) {
+                    Msg.send(s, "Usage " + Theme.blue("/smp modprobe remove <key or mod name>"));
+                    return;
+                }
+                int n = plugin.keybindProbes.removeMod(rest);
+                if (plugin.keybindProbes.remove(rest)) n++;
+                if (n > 0) Msg.send(s, "Removed " + Theme.yellow(n) + " probe(s) for " + Theme.yellow(Theme.esc(rest)) + ".");
+                else Msg.send(s, Theme.red("No probe with that key or mod name."));
+            }
+            case "mods" -> {
+                var mods = plugin.keybindProbes.mods();
+                Msg.send(s, Theme.yellow(mods.size()) + " mods are blocked by keybinding probes:");
+                Msg.send(s, Theme.red(Theme.esc(String.join(", ", mods))));
+            }
+            case "list" -> {
+                var list = plugin.keybindProbes.all();
+                Msg.send(s, Theme.yellow(list.size()) + " keybinding probes:");
+                for (var p : list) {
+                    Msg.send(s, (p.enabled() ? Theme.green("on ") : Theme.red("off ")) + Theme.yellow(Theme.esc(p.mod()))
+                            + " " + Theme.c(Theme.DIM, Theme.esc(p.key())));
+                }
+            }
+            case "scan" -> {
+                Player t = a.length > 2 ? org.bukkit.Bukkit.getPlayerExact(a[2]) : (s instanceof Player pl ? pl : null);
+                if (t == null) {
+                    Msg.send(s, Theme.red("Name an online player.") + " " + Theme.blue("/smp modprobe scan <player>"));
+                    return;
+                }
+                if (plugin.keybindProbes.scan(t, s)) Msg.send(s, "Scanning " + Theme.yellow(Theme.esc(t.getName())) + " ...");
+                else Msg.send(s, Theme.red("Could not start the scan.") + " No probes, no free block next to them, or one is already running.");
+            }
+            default -> Msg.send(s, "Usage " + Theme.blue("/smp modprobe <add|remove|list|mods|scan>"));
+        }
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("menu", "reload", "itemban", "grace", "whitelist", "spawn", "rtp", "combat", "safezone", "itemlimit", "maintenance", "deatheffect"));
+        if (a.length == 1) out.addAll(List.of("menu", "reload", "itemban", "grace", "whitelist", "spawn", "rtp", "combat", "safezone", "itemlimit", "maintenance", "deatheffect", "modprobe"));
+        else if (a.length == 2 && a[0].equalsIgnoreCase("modprobe")) out.addAll(List.of("add", "remove", "list", "mods", "scan"));
+        else if (a.length == 3 && a[0].equalsIgnoreCase("modprobe") && a[1].equalsIgnoreCase("remove")) plugin.keybindProbes.mods().forEach(m -> out.add(m.replace(' ', '_')));
+        else if (a.length == 3 && a[0].equalsIgnoreCase("modprobe") && a[1].equalsIgnoreCase("scan")) org.bukkit.Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
         else if (a.length == 2 && a[0].equalsIgnoreCase("deatheffect")) out.addAll(plugin.deathEffects.presets());
         else if (a.length == 2 && a[0].equalsIgnoreCase("grace")) out.addAll(List.of("start", "stop"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("spawn")) out.add("delay");
