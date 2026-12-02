@@ -517,7 +517,7 @@ tweaks:
 # Players with smpcore.modblocker.bypass are never checked. Placeholders: <player> <mods> <appeal>
 mod-blocker:
   enabled: true
-  check-delay-ticks: 40        # second check after join (channels are not registered instantly)
+  check-delay-ticks: 10        # second check after join (channels are not registered instantly)
   check-brand: true            # also compare the client brand ("fabric", "forge", "wurst" ...)
   notify-staff: true           # tell online admins when someone is turned away
   # Freecam plugin channels / client brands (from CheatClientDetector). Players with Replay Mod or Flashback are not affected.
@@ -525,25 +525,28 @@ mod-blocker:
   # Mods that are never blocked, by probe name or channel namespace (ignores case and - _ spaces). Replay Mod and Flashback
   # are recording tools, not freecams, so they stay allowed.
   allowed-mods: [Replay Mod, replaymod, Flashback]
-  # Keybinding probes: finds mods that never announce themselves (Freecam, Freelook, X-ray ...). For a moment a sign screen
-  # opens on the player's client asking "what is the key <key>?". A client with the mod answers with the real key name.
-  # Add your own in /smp -> Mod Blocker -> Keybinding probes, or /smp modprobe add <key> | <mod name>.
-  # Some mods (FriendGuard) use plain text with spaces as the key; type it exactly as shown in Options > Controls.
+  # Keybinding probes (needs the PacketEvents plugin, same method as FreecamGuard): finds mods that never announce themselves
+  # (Freecam, Freelook, X-ray ...). A fake sign is sent with packets only, nothing is placed in the world. A client with the mod
+  # answers with the translated key name, a vanilla client with a "~". The answer is read from the packet and the player is
+  # kicked the same tick, with a screen that names the mod. Add your own in /smp -> Mod Blocker -> Keybinding probes,
+  # or /smp modprobe add <key> | <mod name>. Keys with spaces (FriendGuard) must be typed exactly as in Options > Controls.
   # To find a mod's keys: open its jar like a zip, look in assets/<modid>/lang/en_us.json for entries that start with "key.".
   probes:
     enabled: true
     scan-on-join: true
-    join-delay-ticks: 20         # wait after join before the scan
-    open-delay-ticks: 1          # sign data must reach the client before the screen opens
-    hidden-spot: true            # HIDDEN check (needs ProtocolLib, like FreecamGuard): the sign is put out of the player's reach, the client closes
-                                 # its screen by itself within a tick, so the sign and its text are never seen. The answer is read from the packet.
-    hidden-distance: 7           # blocks away from the player (more than 4 is needed so the client closes it)
-    auto-close-ticks: 3          # safety net: if the screen is still open after this many ticks the sign is taken away to close it (0 = off)
-    answer-timeout-ticks: 100    # give up waiting for an answer after this long (100 = 5 s; raise it if players have to close the sign themselves)
+    join-delay-ticks: 20         # wait after join before the scan (the client must have finished loading the world)
+    auto-close-ticks: 2          # the fake sign is taken away after this many ticks, the client closes it by itself and answers (invisible).
+                                 # 0 = the sign stays open until the player closes it, like FreecamGuard
+    auto-close-wait-ticks: 20    # no answer after the auto close: show the sign for real once, the player closes it
+    visible-message: "<gray>Close the verification sign to continue."   # sent when that happens (empty = nothing)
+    answer-timeout-ticks: 300    # how long the visible sign is waited for (300 = 15 s)
+    keybind-form: true           # probe every key as a language entry AND as a keybinding, so mods like FriendGuard (plain text key names) are caught too
+    skip-bedrock: true           # Geyser / Floodgate players have no sign editor
     kick: true                   # false = only tell staff and record the attempt
-    alert-no-response: true      # tell staff when a client never answers (sign screen blocked, or lag)
+    kick-no-answer: false        # true = kick a client that never answers even the visible sign (FreecamGuard "strict mode").
+                                 # Off by default so lag, Bedrock proxies or odd launchers can't kick a clean player.
+    alert-no-response: true      # tell staff when a client never answers
     no-answer-retries: 0         # scan again this many times before treating silence as a block
-    kick-no-answer: true         # a client that still never answers (hides the sign screen to dodge the scan) is kicked
     list:
       - { key: "key.wurst.zoom", mod: "Wurst", enabled: true }
       - { key: "key.wurst.sprint", mod: "Wurst", enabled: true }
@@ -603,12 +606,20 @@ mod-blocker:
       - { key: "Clear Protected List", mod: "FriendGuard", enabled: true }
       - { key: "key.playeresp.toggle_hitbox", mod: "PlayerESP", enabled: true }
       - { key: "key.playeresp.open_config", mod: "PlayerESP", enabled: true }
+  # Kick screen for a blocked mod (FreecamGuard style). Placeholders: <mods> (every blocked mod, e.g. "Freecam, Wurst") <player> <appeal>
   screen:
-    - "<bold><#FF5555>ᴍᴏᴅ ʙʟᴏᴄᴋᴇʀ</#FF5555></bold>"
-    - ""
-    - "<bold><gradient:#9babc7:#6981ab>ʙʟᴏᴄᴋᴇᴅ ᴍᴏᴅꜱ</gradient> <#FF5555><mods></#FF5555></bold>"
-    - ""
-    - "<bold><gradient:#cdd5e3:#9babc7>ʀᴇᴍᴏᴠᴇ ᴛʜᴇᴍ ᴀɴᴅ ᴊᴏɪɴ ᴀɢᴀɪɴ</gradient></bold>"
+    - "<bold><#FF5555>✖ Disallowed Mod Detected</#FF5555></bold>"
+    - " "
+    - "<gray>You are using <bold><#FF5555><mods></#FF5555></bold><gray>."
+    - "<gray>This is <#FF5555>not allowed</#FF5555><gray> on this server."
+    - "<gray>Remove it and rejoin to play."
+  # Kick screen when kick-no-answer is on and the client never answered the sign
+  screen-no-response:
+    - "<bold><#FF5555>✖ Anti-Cheat Check Failed</#FF5555></bold>"
+    - " "
+    - "<gray>You did not close the verification sign."
+    - "<gray>Please <bold><white>rejoin</white></bold><gray> and <white>close the sign</white><gray> that pops up."
+    - "<gray>Do not ignore it — it is required to play here."
 
 # ── Server restart ────────────────────────────────────────────
 # /restart <time> (5m, 90s, 1h30m), /restart cancel, /restart status. Needs smpcore.restart.

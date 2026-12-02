@@ -333,7 +333,7 @@ public final class SmpCommand implements TabExecutor {
                     return;
                 }
                 if (plugin.keybindProbes.scan(t, s)) Msg.send(s, "Scanning " + Theme.yellow(Theme.esc(t.getName())) + " ...");
-                else Msg.send(s, Theme.red("Could not start the scan.") + " No probes, no free block next to them, or one is already running.");
+                else Msg.send(s, Theme.red("Could not start the scan.") + " PacketEvents is not installed, no probes are switched on, or a scan is already running.");
             }
             case "preview" -> plugin.modBlocker.preview(s);
             default -> Msg.send(s, "Usage " + Theme.blue("/smp modprobe <add|remove|list|mods|scan|preview>"));

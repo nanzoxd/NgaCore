@@ -1,6 +1,7 @@
 package me.smpcore.module;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -8,50 +9,58 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import me.smpcore.SMPCore;
 import me.smpcore.util.Msg;
 import me.smpcore.util.Theme;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockState;
-import org.bukkit.block.Sign;
-import org.bukkit.block.sign.Side;
-import org.bukkit.block.sign.SignSide;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
- * Keybinding probes. Mods like Freecam or Freelook never announce themselves to the server, but they do register
- * keybindings. A sign editor is opened for a moment on the player's screen with the text "keybind of key.xyz" on it.
- * A client that has the mod answers with the real key name (for example "Z"); a client without it answers with the
- * raw text. The answer is sent back when the sign closes, and that is compared here.
+ * Keybinding probes (PacketEvents). Mods like Freecam or Freelook never announce themselves to the server, but they
+ * ship language entries and keybindings. A fake sign editor is opened on the player's client with packets only, the
+ * client answers with what the sign says, and that answer is read straight from the UPDATE_SIGN packet (FreecamGuard
+ * does the same). A client with the mod shows the translated key name, a vanilla client shows the short fallback.
  *
- * Players who are caught are handed to {@link ModBlockerModule#flag}, so they show up in the same attempts menu.
- * The probe list lives in config.yml under mod-blocker.probes.list and can be edited with /smp modprobe.
+ * Everything goes on ONE sign (a second one only when there are very many plain-text probes). The sign is closed again
+ * by itself after a tick or two, so the player normally never sees it. If the client does not answer to that, the sign
+ * is shown once for real and the player has to close it (like FreecamGuard).
+ *
+ * Players who are caught are handed to {@link ModBlockerModule#flag}, so they show up in the same attempts menu and
+ * get the kick screen that names the blocked mod. The probe list lives in config.yml under mod-blocker.probes.list
+ * and can be edited with /smp modprobe.
  */
 public final class KeybindProbeModule implements Listener {
     /** One keybinding that gives a mod away. */
     public record Probe(String key, String mod, boolean enabled) {}
 
-    /** One thing put on the sign: the key as a keybinding, or as a translation key with itself as fallback. */
-    private record Seg(Probe probe, boolean lang) {}
+    /** One thing put on the sign: a translation key (answer = fallback token) or a keybinding (answer = raw key text). */
+    private record Seg(Probe probe, boolean lang) {
+        String expected() {
+            return lang ? TOKEN : probe.key();
+        }
 
-    /** Mod keys such as key.freecam.toggle are also language keys, so they are probed both ways (a mod is caught when it
-     *  registers the keybinding OR ships the language entry). Plain text keys (FriendGuard) are keybinding-only. */
+        /** How many characters the client sends back for this segment. */
+        int answerLen() {
+            return expected().length() + SEP.length();
+        }
+    }
+
+    /** Mod keys such as key.freecam.toggle are language keys too, so they are probed as translations with a one
+     *  character fallback. Plain text keys (FriendGuard) can only be probed as keybindings. */
     private static final Pattern LANG_KEY = Pattern.compile("[A-Za-z0-9_\\-]+(\\.[A-Za-z0-9_\\-]+)+");
 
+    /** What a client without the mod shows for a translation key. Any other answer means the key exists on that client. */
+    private static final String TOKEN = "~";
     private static final String SEP = "\u00A6";
     /** Most mods use keys like key.modname.action, but some (FriendGuard) use plain text with spaces and slashes. */
     private static final Pattern KEY_OK = Pattern.compile("[^|\u00A6\u00A7\\p{Cntrl}]{3,120}");
@@ -62,22 +71,25 @@ public final class KeybindProbeModule implements Listener {
     /** A scan that is waiting for the player's answer. */
     private static final class Pending {
         final Player player;
-        final Block block;
-        final BlockState original;
+        final World world;
+        final int x, y, z;
         final List<List<List<Seg>>> rounds;
         final Set<String> hits = new LinkedHashSet<>();
         final CommandSender requester;
+        final AtomicBoolean awaiting = new AtomicBoolean(false);
         int round = 0;
         int attempt = 0;
-        volatile boolean answered = false;
-        BukkitTask openTask;
+        int valid = 0;          // rounds the client answered in the shape we sent
+        boolean visible = false; // true once the sign had to be shown for real
         BukkitTask closeTask;
-        BukkitTask timeoutTask;
+        BukkitTask stageTask;
 
-        Pending(Player player, Block block, BlockState original, List<List<List<Seg>>> rounds, CommandSender requester) {
+        Pending(Player player, Block block, List<List<List<Seg>>> rounds, CommandSender requester) {
             this.player = player;
-            this.block = block;
-            this.original = original;
+            this.world = block.getWorld();
+            this.x = block.getX();
+            this.y = block.getY();
+            this.z = block.getZ();
             this.rounds = rounds;
             this.requester = requester;
         }
@@ -86,24 +98,37 @@ public final class KeybindProbeModule implements Listener {
     private final SMPCore plugin;
     private final ModBlockerModule blocker;
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
-    /** Reads the sign answer from the packet when ProtocolLib is installed; null otherwise. */
-    private ProbePacketHook hook;
+    /** Sends the fake sign and reads the answer; null when PacketEvents is not installed. */
+    private ProbePackets packets;
 
     public KeybindProbeModule(SMPCore plugin, ModBlockerModule blocker) {
         this.plugin = plugin;
         this.blocker = blocker;
-        if (Bukkit.getPluginManager().getPlugin("ProtocolLib") != null) {
+        if (Bukkit.getPluginManager().getPlugin("packetevents") != null) {
             try {
-                hook = new ProbePacketHook(plugin, this::onPacketAnswer);
-                hook.register();
-                plugin.getLogger().info("Keybind probes: ProtocolLib found, invisible sign check is available.");
+                packets = new ProbePackets(plugin, new ProbePackets.Handler() {
+                    @Override public boolean pending(UUID id) {
+                        return pending.containsKey(id);
+                    }
+
+                    @Override public boolean onAnswer(UUID id, int x, int y, int z, String[] lines) {
+                        return onPacketAnswer(id, x, y, z, lines);
+                    }
+                });
+                packets.register();
+                plugin.getLogger().info("Keybind probes: PacketEvents found, instant sign check is on.");
             } catch (Throwable t) {
-                hook = null;
-                plugin.getLogger().warning("Keybind probes: ProtocolLib hook failed (" + t + "), the player has to close the sign himself.");
+                packets = null;
+                plugin.getLogger().warning("Keybind probes: PacketEvents hook failed (" + t + "), the sign check is OFF.");
             }
         } else {
-            plugin.getLogger().info("Keybind probes: ProtocolLib not found, the sign stays open until the player closes it. Install ProtocolLib for the invisible check.");
+            plugin.getLogger().warning("Keybind probes: PacketEvents is not installed, the sign check is OFF. Install the PacketEvents plugin.");
         }
+    }
+
+    /** True when the sign check can run (PacketEvents is loaded). */
+    public boolean available() {
+        return packets != null;
     }
 
     // ---------------------------------------------------------------- config
@@ -224,39 +249,36 @@ public final class KeybindProbeModule implements Listener {
     }
 
     private boolean scan(Player p, CommandSender requester, int attempt) {
-        if (!p.isOnline() || p.isDead() || pending.containsKey(p.getUniqueId())) return false;
+        if (packets == null || !p.isOnline() || p.isDead() || pending.containsKey(p.getUniqueId())) return false;
         List<Probe> probes = active();
         if (probes.isEmpty()) return false;
-        List<List<List<Seg>>> rounds = pack(probes);
         Block spot = findSpot(p);
         if (spot == null) return false;
-        Pending pd = new Pending(p, spot, spot.getState(), rounds, requester);
+        Pending pd = new Pending(p, spot, pack(probes), requester);
         pd.attempt = attempt;
         pending.put(p.getUniqueId(), pd);
-        if (!startRound(pd)) {
-            end(pd);
-            return false;
-        }
-        long timeout = Math.max(20, plugin.getConfig().getLong(PATH + ".answer-timeout-ticks", 300));
-        pd.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (pending.get(p.getUniqueId()) == pd) finish(pd, false);
-        }, timeout);
-        return true;
+        sendRound(pd);
+        return pending.get(p.getUniqueId()) == pd;
     }
 
-    /** Puts the probes on up to four lines per sign, a line never longer than the client allows. */
-    private static List<List<List<Seg>>> pack(List<Probe> probes) {
+    /** Puts the probes on up to four lines per sign, a client answer line never longer than the client allows. */
+    private List<List<List<Seg>>> pack(List<Probe> probes) {
+        boolean both = plugin.getConfig().getBoolean(PATH + ".keybind-form", true);
         List<Seg> segs = new ArrayList<>();
         for (Probe p : probes) {
-            segs.add(new Seg(p, false));
-            if (LANG_KEY.matcher(p.key()).matches()) segs.add(new Seg(p, true));
+            if (LANG_KEY.matcher(p.key()).matches()) {
+                segs.add(new Seg(p, true));
+                if (both) segs.add(new Seg(p, false));
+            } else {
+                segs.add(new Seg(p, false));
+            }
         }
         List<List<List<Seg>>> rounds = new ArrayList<>();
         List<List<Seg>> sign = new ArrayList<>();
         List<Seg> line = new ArrayList<>();
         int len = 0;
         for (Seg g : segs) {
-            int add = g.probe().key().length() + SEP.length();
+            int add = g.answerLen();
             if (!line.isEmpty() && len + add > LINE_BUDGET) {
                 sign.add(line);
                 line = new ArrayList<>();
@@ -274,166 +296,131 @@ public final class KeybindProbeModule implements Listener {
         return rounds;
     }
 
-    /** A free block close to the player, preferably above the head where it is never in view. */
+    /** A block close to the player, in reach of the sign editor, preferably above the head. Only used as a place for the fake sign. */
     private Block findSpot(Player p) {
-        if (hook != null && plugin.getConfig().getBoolean(PATH + ".hidden-spot", true)) {
-            Block far = findFarSpot(p);
-            if (far != null) return far;
-        }
-        return findNearSpot(p);
-    }
-
-    private boolean freeBlock(World w, int x, int y, int z) {
-        if (y < w.getMinHeight() || y >= w.getMaxHeight() || !w.isChunkLoaded(x >> 4, z >> 4)) return false;
-        Block b = w.getBlockAt(x, y, z);
-        return (b.getType().isAir() || b.isReplaceable()) && !(b.getState() instanceof org.bukkit.block.TileState);
-    }
-
-    /**
-     * A free block more than the editing reach (4 blocks) away from the player, usually in the air above them. The client
-     * closes a sign screen by itself when the sign is out of reach, so the screen is gone again after a tick and the player
-     * never sees the sign or its text, but it still sends back what the sign said. Needs the packet hook to read that answer.
-     */
-    private Block findFarSpot(Player p) {
         org.bukkit.Location l = p.getLocation();
         World w = l.getWorld();
         if (w == null) return null;
         int x = l.getBlockX();
         int y = l.getBlockY();
         int z = l.getBlockZ();
-        int d = Math.max(5, plugin.getConfig().getInt(PATH + ".hidden-distance", 7));
-        int[] dys = {d, d + 1, d + 2, d + 4, d + 6, -d, -d - 1, -d - 2, -d - 4};
-        for (int dy : dys) if (freeBlock(w, x, y + dy, z)) return w.getBlockAt(x, y + dy, z);
-        int[][] flat = {{d, 0}, {-d, 0}, {0, d}, {0, -d}, {d, d}, {-d, -d}, {d, -d}, {-d, d}};
-        for (int[] f : flat) for (int dy = 0; dy <= 3; dy++) if (freeBlock(w, x + f[0], y + dy, z + f[1])) return w.getBlockAt(x + f[0], y + dy, z + f[1]);
-        return null;
-    }
-
-    private Block findNearSpot(Player p) {
-        org.bukkit.Location l = p.getLocation();
-        World w = l.getWorld();
-        if (w == null) return null;
-        int x = l.getBlockX();
-        int y = l.getBlockY();
-        int z = l.getBlockZ();
-        int[][] offsets = {{0, 2, 0}, {0, 3, 0}, {1, 2, 0}, {-1, 2, 0}, {0, 2, 1}, {0, 2, -1},
-                {0, 1, 0}, {0, 0, 0}, {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1},
-                {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}};
+        int[][] offsets = {{0, 3, 0}, {0, 4, 0}, {0, 2, 0}, {1, 3, 0}, {-1, 3, 0}, {0, 3, 1}, {0, 3, -1}, {0, -2, 0}, {0, 1, 0}};
         for (int[] o : offsets) {
             int by = y + o[1];
-            if (by < w.getMinHeight() || by >= w.getMaxHeight()) continue;
+            if (by < w.getMinHeight() || by >= w.getMaxHeight() || !w.isChunkLoaded((x + o[0]) >> 4, (z + o[2]) >> 4)) continue;
             Block b = w.getBlockAt(x + o[0], by, z + o[2]);
-            Material t = b.getType();
-            // air, water, grass, snow layers ... anything that is replaceable and holds no data (no chest, no sign)
-            if ((t.isAir() || b.isReplaceable()) && !(b.getState() instanceof org.bukkit.block.TileState)) return b;
+            // a chest or sign here would lose its data on the client when the real block is sent back
+            if (!(b.getState() instanceof org.bukkit.block.TileState)) return b;
         }
         return null;
     }
 
-    /** Places the sign for the current round and schedules open + close. */
-    private boolean startRound(Pending pd) {
+    /** Sends the fake sign for the current round and schedules the auto close or the give-up timer. */
+    private void sendRound(Pending pd) {
         Player p = pd.player;
-        List<List<Seg>> lines = pd.rounds.get(pd.round);
+        cancel(pd.closeTask);
+        cancel(pd.stageTask);
+        List<List<ProbePackets.Part>> lines = new ArrayList<>();
+        for (List<Seg> l : pd.rounds.get(pd.round)) {
+            List<ProbePackets.Part> parts = new ArrayList<>();
+            for (Seg g : l) parts.add(new ProbePackets.Part(g.probe().key(), g.lang()));
+            lines.add(parts);
+        }
+        pd.awaiting.set(true);
         try {
-            pd.block.setType(Material.OAK_SIGN, false);
-            if (!(pd.block.getState() instanceof Sign sign)) return false;
-            SignSide side = sign.getSide(Side.FRONT);
-            for (int i = 0; i < 4; i++) {
-                Component line = Component.empty();
-                if (i < lines.size()) {
-                    List<Seg> pl = lines.get(i);
-                    for (int j = 0; j < pl.size(); j++) {
-                        if (j > 0) line = line.append(Component.text(SEP));
-                        Seg g = pl.get(j);
-                        // with a fallback a vanilla client shows the key text itself, a client with the mod shows its translation
-                        line = line.append(g.lang() ? Component.translatable(g.probe().key(), g.probe().key()) : Component.keybind(g.probe().key()));
-                    }
-                }
-                side.line(i, line);
-            }
-            sign.update(true, false);
+            packets.open(p, pd.x, pd.y, pd.z, lines, TOKEN, SEP);
         } catch (Throwable t) {
-            plugin.getLogger().warning("Keybind probe could not place its sign: " + t.getMessage());
-            return false;
+            plugin.getLogger().warning("Keybind probe could not send its sign: " + t);
+            end(pd);
+            return;
         }
-        pd.answered = false;
-        long openDelay = Math.max(1, plugin.getConfig().getLong(PATH + ".open-delay-ticks", 1));
-        long closeDelay = Math.max(0, plugin.getConfig().getLong(PATH + ".auto-close-ticks", 3));
-        pd.openTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (pending.get(p.getUniqueId()) != pd || !p.isOnline()) return;
-            try {
-                if (pd.block.getState() instanceof Sign s) p.openSign(s, Side.FRONT);
-            } catch (Throwable t) {
-                plugin.getLogger().warning("Keybind probe could not open its sign: " + t.getMessage());
-                end(pd);
-            }
-        }, openDelay);
-        // auto-close-ticks > 0 and ProtocolLib installed: the sign is taken away after that many ticks, the client closes the screen
-        // by itself and sends its answer, which the packet hook reads (invisible check). Otherwise the player closes the sign himself.
-        if (closeDelay > 0 && hook != null) {
-            pd.closeTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (pending.get(p.getUniqueId()) != pd || !p.isOnline()) return;
-                try {
-                    pd.original.update(true, false);
-                } catch (Throwable t) {
-                    plugin.getLogger().warning("Keybind probe could not take its sign away: " + t.getMessage());
-                }
-            }, openDelay + closeDelay);
+        long autoClose = Math.max(0, plugin.getConfig().getLong(PATH + ".auto-close-ticks", 2));
+        if (autoClose > 0 && !pd.visible) {
+            // The real block goes back after a tick or two. The client sees its sign disappear, closes the editor by itself
+            // and sends the answer, so the player never has to touch it.
+            pd.closeTask = Bukkit.getScheduler().runTaskLater(plugin, () -> restoreBlock(pd), autoClose);
+            long wait = Math.max(5, plugin.getConfig().getLong(PATH + ".auto-close-wait-ticks", 20));
+            pd.stageTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (pending.get(p.getUniqueId()) != pd || !pd.awaiting.get()) return;
+                showVisible(pd);
+            }, autoClose + wait);
+        } else {
+            long timeout = Math.max(20, plugin.getConfig().getLong(PATH + ".answer-timeout-ticks", 300));
+            pd.stageTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (pending.get(p.getUniqueId()) == pd) finish(pd, false);
+            }, timeout);
         }
-        return true;
     }
 
-    /** The player's answer arrives here when the sign editor closes. */
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onSign(SignChangeEvent e) {
-        Pending pd = pending.get(e.getPlayer().getUniqueId());
-        if (pd == null || pd.answered) return;
-        Block b = e.getBlock();
-        if (!b.getWorld().equals(pd.block.getWorld()) || b.getX() != pd.block.getX()
-                || b.getY() != pd.block.getY() || b.getZ() != pd.block.getZ()) return;
-        e.setCancelled(true);
-        pd.answered = true;
-        List<String> answer = new ArrayList<>();
-        PlainTextComponentSerializer plain = PlainTextComponentSerializer.plainText();
-        for (Component c : e.lines()) answer.add(plain.serialize(c));
-        // finish on the next tick, never inside the sign event
-        Bukkit.getScheduler().runTask(plugin, () -> processAnswer(pd, answer));
+    /** The client did not answer the invisible check: show the sign for real and wait for the player to close it. */
+    private void showVisible(Pending pd) {
+        if (!pd.player.isOnline()) {
+            end(pd);
+            return;
+        }
+        pd.visible = true;
+        restoreBlock(pd);
+        String msg = plugin.getConfig().getString(PATH + ".visible-message", "<gray>Close the verification sign to continue.");
+        if (msg != null && !msg.isBlank() && pd.requester == null) pd.player.sendMessage(Theme.MM.deserialize(msg));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (pending.get(pd.player.getUniqueId()) == pd && pd.player.isOnline()) sendRound(pd);
+        }, 1L);
     }
 
-    /** Called from the network thread by the packet hook. @return true when the packet was a probe answer */
-    private boolean onPacketAnswer(Player p, List<String> lines) {
-        Pending pd = pending.get(p.getUniqueId());
-        if (pd == null || pd.answered) return false;
-        pd.answered = true;
-        List<String> answer = new ArrayList<>(lines);
+    /** Sends the real block back to the player so the fake sign disappears. Main thread only. */
+    private void restoreBlock(Pending pd) {
+        Player p = pd.player;
+        if (!p.isOnline()) return;
+        try {
+            Block b = pd.world.getBlockAt(pd.x, pd.y, pd.z);
+            p.sendBlockChange(b.getLocation(), b.getBlockData());
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Keybind probe could not restore its block: " + t.getMessage());
+        }
+    }
+
+    /** Called from the network thread by the packet listener. @return true when the packet was a probe answer */
+    private boolean onPacketAnswer(UUID id, int x, int y, int z, String[] lines) {
+        Pending pd = pending.get(id);
+        if (pd == null || pd.x != x || pd.y != y || pd.z != z) return false;
+        // a second packet for the same sign (or a late one) is swallowed, it is ours
+        if (!pd.awaiting.compareAndSet(true, false)) return true;
+        List<String> answer = lines == null ? List.of() : new ArrayList<>(Arrays.asList(lines));
         Bukkit.getScheduler().runTask(plugin, () -> processAnswer(pd, answer));
         return true;
     }
 
     private void processAnswer(Pending pd, List<String> answer) {
         if (pending.get(pd.player.getUniqueId()) != pd) return;
-        read(pd, answer);
-        if (pd.round + 1 < pd.rounds.size() && pd.player.isOnline()) {
-            cancel(pd.openTask);
-            cancel(pd.closeTask);
-            pd.original.update(true, false);
+        cancel(pd.closeTask);
+        cancel(pd.stageTask);
+        if (read(pd, answer)) pd.valid++;
+        restoreBlock(pd);
+        // anything caught: no need to ask the rest, act now
+        if (pd.hits.isEmpty() && pd.round + 1 < pd.rounds.size() && pd.player.isOnline()) {
             pd.round++;
-            if (startRound(pd)) return;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (pending.get(pd.player.getUniqueId()) == pd && pd.player.isOnline()) sendRound(pd);
+            }, 1L);
+            return;
         }
         finish(pd, true);
     }
 
-    private void read(Pending pd, List<String> answer) {
+    /** @return false when the answer did not have the shape we sent (blank or changed by hand) */
+    private boolean read(Pending pd, List<String> answer) {
         List<List<Seg>> lines = pd.rounds.get(pd.round);
+        boolean shaped = false;
         for (int i = 0; i < lines.size() && i < answer.size(); i++) {
             List<Seg> pl = lines.get(i);
             String[] parts = answer.get(i).split(Pattern.quote(SEP), -1);
             if (parts.length != pl.size()) continue; // answer is not in the shape we sent, can't judge this line
+            shaped = true;
             for (int j = 0; j < pl.size(); j++) {
-                // Not installed: the client shows the raw key text. Installed: it shows the bound key.
-                if (!parts[j].equals(pl.get(j).probe().key())) pd.hits.add(pl.get(j).probe().mod());
+                if (!parts[j].equals(pl.get(j).expected())) pd.hits.add(pl.get(j).probe().mod());
             }
         }
+        return shaped;
     }
 
     private static void cancel(BukkitTask t) {
@@ -443,14 +430,9 @@ public final class KeybindProbeModule implements Listener {
     /** Stops a scan and gives the block back. @return false when it was already over */
     private boolean end(Pending pd) {
         if (!pending.remove(pd.player.getUniqueId(), pd)) return false;
-        cancel(pd.openTask);
         cancel(pd.closeTask);
-        cancel(pd.timeoutTask);
-        try {
-            pd.original.update(true, false);
-        } catch (Throwable t) {
-            plugin.getLogger().warning("Keybind probe could not restore its block: " + t.getMessage());
-        }
+        cancel(pd.stageTask);
+        restoreBlock(pd);
         return true;
     }
 
@@ -462,47 +444,48 @@ public final class KeybindProbeModule implements Listener {
         List<String> allowed = blocker.allowed();
         List<String> hits = new ArrayList<>();
         for (String h : pd.hits) if (!ModBlockerModule.matches(allowed, h)) hits.add(h);
+        boolean silent = !answered || pd.valid == 0;
         if (pd.requester != null) {
-            if (!answered) Msg.send(pd.requester, Theme.orange("No answer") + " from " + Theme.yellow(Theme.esc(p.getName())) + " (sign screen blocked or lag).");
-            else if (hits.isEmpty()) Msg.send(pd.requester, Theme.yellow(Theme.esc(p.getName())) + " is " + Theme.green("clean") + ".");
-            else Msg.send(pd.requester, Theme.yellow(Theme.esc(p.getName())) + " has " + Theme.red(Theme.esc(String.join(", ", hits))) + ".");
+            if (!hits.isEmpty()) Msg.send(pd.requester, Theme.yellow(Theme.esc(p.getName())) + " has " + Theme.red(Theme.esc(String.join(", ", hits))) + ".");
+            else if (silent) Msg.send(pd.requester, Theme.orange("No valid answer") + " from " + Theme.yellow(Theme.esc(p.getName())) + " (sign screen blocked, closed by hand or lag).");
+            else Msg.send(pd.requester, Theme.yellow(Theme.esc(p.getName())) + " is " + Theme.green("clean") + ".");
             return;
         }
         if (!hits.isEmpty()) {
             blocker.flag(p, hits);
-        } else if (!answered) {
-            int retries = Math.max(0, plugin.getConfig().getInt(PATH + ".no-answer-retries", 0));
-            if (pd.attempt < retries) {
-                int next = pd.attempt + 1;
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (p.isOnline() && enabled() && !p.hasPermission(ModBlockerModule.BYPASS) && !pending.containsKey(p.getUniqueId())) {
-                        scan(p, null, next);
-                    }
-                }, 20L);
-                return;
-            }
-            if (plugin.getConfig().getBoolean(PATH + ".kick-no-answer", true)) {
-                blocker.flag(p, List.of("Unverified client (sign check blocked)"));
-                return;
-            }
-            if (plugin.getConfig().getBoolean(PATH + ".alert-no-response", true)) for (Player a : Bukkit.getOnlinePlayers()) {
-                if (a != p && a.hasPermission("smpcore.admin")) {
-                    Msg.send(a, Theme.red(Theme.smallCaps("Mod Blocker")) + " " + Theme.yellow(Theme.esc(p.getName()))
-                            + " did not answer the keybind scan " + Theme.c(Theme.DIM, "(sign screen blocked, or lag)"));
+            return;
+        }
+        if (!silent) return;
+        int retries = Math.max(0, plugin.getConfig().getInt(PATH + ".no-answer-retries", 0));
+        if (pd.attempt < retries) {
+            int next = pd.attempt + 1;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline() && enabled() && !p.hasPermission(ModBlockerModule.BYPASS) && !pending.containsKey(p.getUniqueId())) {
+                    scan(p, null, next);
                 }
+            }, 20L);
+            return;
+        }
+        if (plugin.getConfig().getBoolean(PATH + ".kick-no-answer", false)) {
+            blocker.flagNoAnswer(p);
+            return;
+        }
+        if (plugin.getConfig().getBoolean(PATH + ".alert-no-response", true)) for (Player a : Bukkit.getOnlinePlayers()) {
+            if (a != p && a.hasPermission("smpcore.admin")) {
+                Msg.send(a, Theme.red(Theme.smallCaps("Mod Blocker")) + " " + Theme.yellow(Theme.esc(p.getName()))
+                        + " did not answer the sign check " + Theme.c(Theme.DIM, "(sign screen blocked, or lag)"));
             }
         }
     }
 
     /** Gives every block back, used when the plugin stops. */
     public void shutdown() {
-        if (hook != null) hook.unregister();
+        if (packets != null) packets.unregister();
         for (Pending pd : new ArrayList<>(pending.values())) {
-            cancel(pd.openTask);
             cancel(pd.closeTask);
-            cancel(pd.timeoutTask);
+            cancel(pd.stageTask);
             try {
-                pd.original.update(true, false);
+                restoreBlock(pd);
             } catch (Throwable ignored) {
                 // server is stopping anyway
             }
@@ -512,20 +495,28 @@ public final class KeybindProbeModule implements Listener {
 
     // ---------------------------------------------------------------- events
 
+    /** Bedrock players (Geyser / Floodgate) have no sign editor to answer with. */
+    private boolean isBedrock(Player p) {
+        return plugin.getConfig().getBoolean(PATH + ".skip-bedrock", true) && p.getUniqueId().getMostSignificantBits() == 0L;
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        if (!enabled() || !plugin.getConfig().getBoolean(PATH + ".scan-on-join", true)) return;
+        if (!enabled() || packets == null || !plugin.getConfig().getBoolean(PATH + ".scan-on-join", true)) return;
         long delay = Math.max(1, plugin.getConfig().getLong(PATH + ".join-delay-ticks", 20));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || !enabled() || p.hasPermission(ModBlockerModule.BYPASS)) return;
+            if (!p.isOnline() || !enabled() || p.hasPermission(ModBlockerModule.BYPASS) || isBedrock(p)) return;
             scan(p, null);
         }, delay);
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
-        Pending pd = pending.get(e.getPlayer().getUniqueId());
-        if (pd != null) end(pd);
+        Pending pd = pending.remove(e.getPlayer().getUniqueId());
+        if (pd != null) {
+            cancel(pd.closeTask);
+            cancel(pd.stageTask);
+        }
     }
 }

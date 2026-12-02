@@ -226,10 +226,10 @@ public final class ModBlockerModule implements Listener {
     }
 
     private void turnAway(Player p, List<String> mods, String brand) {
-        turnAway(p, mods, brand, true);
+        turnAway(p, mods, brand, true, false);
     }
 
-    private void turnAway(Player p, List<String> mods, String brand, boolean kick) {
+    private void turnAway(Player p, List<String> mods, String brand, boolean kick, boolean noAnswer) {
         if (kick && !turnedAway.add(p.getUniqueId())) return;
         record(p, mods, brand);
         plugin.getLogger().info(p.getName() + (kick ? " was turned away" : " was flagged") + ": blocked mods " + String.join(", ", mods));
@@ -237,11 +237,12 @@ public final class ModBlockerModule implements Listener {
             for (Player a : Bukkit.getOnlinePlayers()) {
                 if (a != p && a.hasPermission("smpcore.admin")) {
                     Msg.send(a, Theme.red(Theme.smallCaps("Mod Blocker")) + " " + Theme.yellow(Theme.esc(p.getName()))
-                            + (kick ? " tried to join with " : " is using ") + Theme.red(Theme.esc(String.join(", ", mods))));
+                            + (noAnswer ? " failed the sign check: " : kick ? " tried to join with " : " is using ")
+                            + Theme.red(Theme.esc(String.join(", ", pretty(mods)))));
                 }
             }
         }
-        if (kick) p.kick(screen(p, mods));
+        if (kick) p.kick(noAnswer ? screenNoAnswer(p) : screen(p, mods));
     }
 
     /** Called by the keybinding probes: the player has these mods. Kicks unless mod-blocker.probes.kick is false. */
@@ -253,7 +254,19 @@ public final class ModBlockerModule implements Listener {
         } catch (Throwable ignored) {
             // older API
         }
-        turnAway(p, mods, brand, plugin.getConfig().getBoolean("mod-blocker.probes.kick", true));
+        turnAway(p, mods, brand, plugin.getConfig().getBoolean("mod-blocker.probes.kick", true), false);
+    }
+
+    /** Called by the keybinding probes: the client never gave a usable answer (mod-blocker.probes.kick-no-answer). */
+    public void flagNoAnswer(Player p) {
+        if (!p.isOnline() || p.hasPermission(BYPASS)) return;
+        String brand = null;
+        try {
+            brand = p.getClientBrandName();
+        } catch (Throwable ignored) {
+            // older API
+        }
+        turnAway(p, List.of("Unverified client (sign check)"), brand, true, true);
     }
 
     /** Shows the kick screen in chat, for a player with a mod and for one who never answered the sign check. Nobody is kicked. */
@@ -266,18 +279,69 @@ public final class ModBlockerModule implements Listener {
         to.sendMessage(screen(who, List.of("Freecam")));
         to.sendMessage(Component.empty());
         to.sendMessage(Component.text("Player who never answered the sign check:", NamedTextColor.GRAY));
-        to.sendMessage(screen(who, List.of("Unverified client (sign check blocked)")));
+        to.sendMessage(screenNoAnswer(who));
         to.sendMessage(line);
         to.sendMessage(Component.empty());
     }
 
+    /** "meteor-client" or "wurst:init" -> "Meteor Client" / "Wurst". Names that already have capitals are left alone. */
+    public static String pretty(String s) {
+        if (s == null) return "";
+        String n = s.contains(":") ? s.substring(0, s.indexOf(':')) : s;
+        n = n.trim();
+        if (n.isEmpty() || n.chars().anyMatch(Character::isUpperCase)) return n;
+        StringBuilder out = new StringBuilder();
+        for (String w : n.split("[-_\\s]+")) {
+            if (w.isEmpty()) continue;
+            if (out.length() > 0) out.append(' ');
+            out.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        }
+        return out.toString();
+    }
+
+    private static List<String> pretty(List<String> mods) {
+        List<String> out = new ArrayList<>();
+        for (String m : mods) {
+            String v = pretty(m);
+            if (!v.isEmpty() && !out.contains(v)) out.add(v);
+        }
+        return out;
+    }
+
+    /** Same look as FreecamGuard's screen: red heading, then "You are using <mod>". */
+    private static final List<String> DEFAULT_SCREEN = List.of(
+            "<bold><#FF5555>\u2716 Disallowed Mod Detected</#FF5555></bold>",
+            " ",
+            "<gray>You are using <bold><#FF5555><mods></#FF5555></bold><gray>.",
+            "<gray>This is <#FF5555>not allowed</#FF5555><gray> on this server.",
+            "<gray>Remove it and rejoin to play.");
+
+    private static final List<String> DEFAULT_SCREEN_NO_ANSWER = List.of(
+            "<bold><#FF5555>\u2716 Anti-Cheat Check Failed</#FF5555></bold>",
+            " ",
+            "<gray>You did not close the verification sign.",
+            "<gray>Please <bold><white>rejoin</white></bold><gray> and <white>close the sign</white><gray> that pops up.",
+            "<gray>Do not ignore it \u2014 it is required to play here.");
+
     public Component screen(Player p, List<String> mods) {
+        return build(p, pretty(mods), "mod-blocker.screen", DEFAULT_SCREEN);
+    }
+
+    /** Kick screen for a client that never answered the sign check. */
+    public Component screenNoAnswer(Player p) {
+        return build(p, List.of(), "mod-blocker.screen-no-response", DEFAULT_SCREEN_NO_ANSWER);
+    }
+
+    private Component build(Player p, List<String> mods, String path, List<String> fallback) {
         TagResolver r = TagResolver.resolver(
                 Placeholder.unparsed("player", p == null ? "" : p.getName()),
                 Placeholder.unparsed("mods", String.join(", ", mods)),
+                Placeholder.unparsed("mod", String.join(", ", mods)),
                 Placeholder.unparsed("appeal", plugin.getConfig().getString("tempban.appeal", "")));
+        List<String> src = plugin.getConfig().getStringList(path);
+        if (src.isEmpty()) src = fallback;
         List<Component> lines = new ArrayList<>();
-        for (String l : plugin.getConfig().getStringList("mod-blocker.screen")) lines.add(Theme.MM.deserialize(l, r));
+        for (String l : src) lines.add(Theme.MM.deserialize(l, r));
         return Component.join(JoinConfiguration.newlines(), lines);
     }
 
