@@ -106,6 +106,22 @@ public final class ModBlockerModule implements Listener {
         return out;
     }
 
+    /** Mods that are never blocked, e.g. Replay Mod and Flashback (mod-blocker.allowed-mods). */
+    public List<String> allowed() {
+        return plugin.getConfig().getStringList("mod-blocker.allowed-mods");
+    }
+
+    /** True when the name (or channel) matches an entry of the list, ignoring case and - _ spaces. */
+    public static boolean matches(List<String> list, String name) {
+        String n = norm(name);
+        if (n.isEmpty()) return false;
+        for (String a : list) {
+            String na = norm(a.contains(":") ? a.substring(0, a.indexOf(':')) : a);
+            if (!na.isEmpty() && (n.equals(na) || (na.length() >= 5 && n.startsWith(na)))) return true;
+        }
+        return false;
+    }
+
     private static String norm(String s) {
         return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
@@ -172,13 +188,14 @@ public final class ModBlockerModule implements Listener {
     public List<String> findBlocked(Collection<String> channels, String brand) {
         Set<String> hits = new LinkedHashSet<>();
         boolean useBrand = plugin.getConfig().getBoolean("mod-blocker.check-brand", true);
+        List<String> okList = allowed();
         for (String b : blocked()) {
             String nb = norm(b);
-            if (nb.isEmpty()) continue;
+            if (nb.isEmpty() || matches(okList, b)) continue;
             boolean full = b.contains(":");
             for (String ch : channels) {
                 String ns = ch.contains(":") ? ch.substring(0, ch.indexOf(':')) : ch;
-                if (ALWAYS_OK.contains(ns.toLowerCase(Locale.ROOT))) continue;
+                if (ALWAYS_OK.contains(ns.toLowerCase(Locale.ROOT)) || matches(okList, ns)) continue;
                 String nns = norm(ns);
                 boolean hit = full ? norm(ch).equals(nb)
                         : nns.equals(nb) || norm(ch).equals(nb) || (nb.length() >= 5 && nns.startsWith(nb));

@@ -45,6 +45,13 @@ public final class KeybindProbeModule implements Listener {
     /** One keybinding that gives a mod away. */
     public record Probe(String key, String mod, boolean enabled) {}
 
+    /** One thing put on the sign: the key as a keybinding, or as a translation key with itself as fallback. */
+    private record Seg(Probe probe, boolean lang) {}
+
+    /** Mod keys such as key.freecam.toggle are also language keys, so they are probed both ways (a mod is caught when it
+     *  registers the keybinding OR ships the language entry). Plain text keys (FriendGuard) are keybinding-only. */
+    private static final Pattern LANG_KEY = Pattern.compile("[A-Za-z0-9_\\-]+(\\.[A-Za-z0-9_\\-]+)+");
+
     private static final String SEP = "\u00A6";
     /** Most mods use keys like key.modname.action, but some (FriendGuard) use plain text with spaces and slashes. */
     private static final Pattern KEY_OK = Pattern.compile("[^|\u00A6\u00A7\\p{Cntrl}]{3,120}");
@@ -57,16 +64,17 @@ public final class KeybindProbeModule implements Listener {
         final Player player;
         final Block block;
         final BlockState original;
-        final List<List<List<Probe>>> rounds;
+        final List<List<List<Seg>>> rounds;
         final Set<String> hits = new LinkedHashSet<>();
         final CommandSender requester;
         int round = 0;
+        int attempt = 0;
         boolean answered = false;
         BukkitTask openTask;
         BukkitTask closeTask;
         BukkitTask timeoutTask;
 
-        Pending(Player player, Block block, BlockState original, List<List<List<Probe>>> rounds, CommandSender requester) {
+        Pending(Player player, Block block, BlockState original, List<List<List<Seg>>> rounds, CommandSender requester) {
             this.player = player;
             this.block = block;
             this.original = original;
@@ -198,13 +206,18 @@ public final class KeybindProbeModule implements Listener {
      * @return false when the scan could not start
      */
     public boolean scan(Player p, CommandSender requester) {
+        return scan(p, requester, 0);
+    }
+
+    private boolean scan(Player p, CommandSender requester, int attempt) {
         if (!p.isOnline() || p.isDead() || pending.containsKey(p.getUniqueId())) return false;
         List<Probe> probes = active();
         if (probes.isEmpty()) return false;
-        List<List<List<Probe>>> rounds = pack(probes);
+        List<List<List<Seg>>> rounds = pack(probes);
         Block spot = findSpot(p);
         if (spot == null) return false;
         Pending pd = new Pending(p, spot, spot.getState(), rounds, requester);
+        pd.attempt = attempt;
         pending.put(p.getUniqueId(), pd);
         if (!startRound(pd)) {
             end(pd);
@@ -218,13 +231,18 @@ public final class KeybindProbeModule implements Listener {
     }
 
     /** Puts the probes on up to four lines per sign, a line never longer than the client allows. */
-    private static List<List<List<Probe>>> pack(List<Probe> probes) {
-        List<List<List<Probe>>> rounds = new ArrayList<>();
-        List<List<Probe>> sign = new ArrayList<>();
-        List<Probe> line = new ArrayList<>();
-        int len = 0;
+    private static List<List<List<Seg>>> pack(List<Probe> probes) {
+        List<Seg> segs = new ArrayList<>();
         for (Probe p : probes) {
-            int add = p.key().length() + SEP.length();
+            segs.add(new Seg(p, false));
+            if (LANG_KEY.matcher(p.key()).matches()) segs.add(new Seg(p, true));
+        }
+        List<List<List<Seg>>> rounds = new ArrayList<>();
+        List<List<Seg>> sign = new ArrayList<>();
+        List<Seg> line = new ArrayList<>();
+        int len = 0;
+        for (Seg g : segs) {
+            int add = g.probe().key().length() + SEP.length();
             if (!line.isEmpty() && len + add > LINE_BUDGET) {
                 sign.add(line);
                 line = new ArrayList<>();
@@ -234,7 +252,7 @@ public final class KeybindProbeModule implements Listener {
                     sign = new ArrayList<>();
                 }
             }
-            line.add(p);
+            line.add(g);
             len += add;
         }
         if (!line.isEmpty()) sign.add(line);
@@ -242,7 +260,7 @@ public final class KeybindProbeModule implements Listener {
         return rounds;
     }
 
-    /** An empty block next to the player, so nothing that matters is ever replaced. */
+    /** A free block close to the player, preferably above the head where it is never in view. */
     private Block findSpot(Player p) {
         org.bukkit.Location l = p.getLocation();
         World w = l.getWorld();
@@ -250,13 +268,16 @@ public final class KeybindProbeModule implements Listener {
         int x = l.getBlockX();
         int y = l.getBlockY();
         int z = l.getBlockZ();
-        int[][] offsets = {{0, 1, 0}, {0, 0, 0}, {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}, {0, 2, 0},
-                {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+        int[][] offsets = {{0, 2, 0}, {0, 3, 0}, {1, 2, 0}, {-1, 2, 0}, {0, 2, 1}, {0, 2, -1},
+                {0, 1, 0}, {0, 0, 0}, {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1},
+                {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}};
         for (int[] o : offsets) {
             int by = y + o[1];
             if (by < w.getMinHeight() || by >= w.getMaxHeight()) continue;
             Block b = w.getBlockAt(x + o[0], by, z + o[2]);
-            if (b.getType().isAir()) return b;
+            Material t = b.getType();
+            // air, water, grass, snow layers ... anything that is replaceable and holds no data (no chest, no sign)
+            if ((t.isAir() || b.isReplaceable()) && !(b.getState() instanceof org.bukkit.block.TileState)) return b;
         }
         return null;
     }
@@ -264,7 +285,7 @@ public final class KeybindProbeModule implements Listener {
     /** Places the sign for the current round and schedules open + close. */
     private boolean startRound(Pending pd) {
         Player p = pd.player;
-        List<List<Probe>> lines = pd.rounds.get(pd.round);
+        List<List<Seg>> lines = pd.rounds.get(pd.round);
         try {
             pd.block.setType(Material.OAK_SIGN, false);
             if (!(pd.block.getState() instanceof Sign sign)) return false;
@@ -272,10 +293,12 @@ public final class KeybindProbeModule implements Listener {
             for (int i = 0; i < 4; i++) {
                 Component line = Component.empty();
                 if (i < lines.size()) {
-                    List<Probe> pl = lines.get(i);
+                    List<Seg> pl = lines.get(i);
                     for (int j = 0; j < pl.size(); j++) {
                         if (j > 0) line = line.append(Component.text(SEP));
-                        line = line.append(Component.keybind(pl.get(j).key()));
+                        Seg g = pl.get(j);
+                        // with a fallback a vanilla client shows the key text itself, a client with the mod shows its translation
+                        line = line.append(g.lang() ? Component.translatable(g.probe().key(), g.probe().key()) : Component.keybind(g.probe().key()));
                     }
                 }
                 side.line(i, line);
@@ -286,8 +309,8 @@ public final class KeybindProbeModule implements Listener {
             return false;
         }
         pd.answered = false;
-        long openDelay = Math.max(1, plugin.getConfig().getLong(PATH + ".open-delay-ticks", 3));
-        long closeDelay = Math.max(2, plugin.getConfig().getLong(PATH + ".close-delay-ticks", 6));
+        long openDelay = Math.max(1, plugin.getConfig().getLong(PATH + ".open-delay-ticks", 1));
+        long closeDelay = Math.max(1, plugin.getConfig().getLong(PATH + ".close-delay-ticks", 1));
         pd.openTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (pending.get(p.getUniqueId()) != pd || !p.isOnline()) return;
             try {
@@ -332,14 +355,14 @@ public final class KeybindProbeModule implements Listener {
     }
 
     private void read(Pending pd, List<String> answer) {
-        List<List<Probe>> lines = pd.rounds.get(pd.round);
+        List<List<Seg>> lines = pd.rounds.get(pd.round);
         for (int i = 0; i < lines.size() && i < answer.size(); i++) {
-            List<Probe> pl = lines.get(i);
+            List<Seg> pl = lines.get(i);
             String[] parts = answer.get(i).split(Pattern.quote(SEP), -1);
             if (parts.length != pl.size()) continue; // answer is not in the shape we sent, can't judge this line
             for (int j = 0; j < pl.size(); j++) {
                 // Not installed: the client shows the raw key text. Installed: it shows the bound key.
-                if (!parts[j].equals(pl.get(j).key())) pd.hits.add(pl.get(j).mod());
+                if (!parts[j].equals(pl.get(j).probe().key())) pd.hits.add(pl.get(j).probe().mod());
             }
         }
     }
@@ -367,7 +390,9 @@ public final class KeybindProbeModule implements Listener {
         if (!end(pd)) return;
         Player p = pd.player;
         if (!p.isOnline()) return;
-        List<String> hits = new ArrayList<>(pd.hits);
+        List<String> allowed = blocker.allowed();
+        List<String> hits = new ArrayList<>();
+        for (String h : pd.hits) if (!ModBlockerModule.matches(allowed, h)) hits.add(h);
         if (pd.requester != null) {
             if (!answered) Msg.send(pd.requester, Theme.orange("No answer") + " from " + Theme.yellow(Theme.esc(p.getName())) + " (sign screen blocked or lag).");
             else if (hits.isEmpty()) Msg.send(pd.requester, Theme.yellow(Theme.esc(p.getName())) + " is " + Theme.green("clean") + ".");
@@ -376,8 +401,22 @@ public final class KeybindProbeModule implements Listener {
         }
         if (!hits.isEmpty()) {
             blocker.flag(p, hits);
-        } else if (!answered && plugin.getConfig().getBoolean(PATH + ".alert-no-response", true)) {
-            for (Player a : Bukkit.getOnlinePlayers()) {
+        } else if (!answered) {
+            int retries = Math.max(0, plugin.getConfig().getInt(PATH + ".no-answer-retries", 2));
+            if (pd.attempt < retries) {
+                int next = pd.attempt + 1;
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (p.isOnline() && enabled() && !p.hasPermission(ModBlockerModule.BYPASS) && !pending.containsKey(p.getUniqueId())) {
+                        scan(p, null, next);
+                    }
+                }, 20L);
+                return;
+            }
+            if (plugin.getConfig().getBoolean(PATH + ".kick-no-answer", true)) {
+                blocker.flag(p, List.of("Unverified client (sign check blocked)"));
+                return;
+            }
+            if (plugin.getConfig().getBoolean(PATH + ".alert-no-response", true)) for (Player a : Bukkit.getOnlinePlayers()) {
                 if (a != p && a.hasPermission("smpcore.admin")) {
                     Msg.send(a, Theme.red(Theme.smallCaps("Mod Blocker")) + " " + Theme.yellow(Theme.esc(p.getName()))
                             + " did not answer the keybind scan " + Theme.c(Theme.DIM, "(sign screen blocked, or lag)"));
@@ -407,7 +446,7 @@ public final class KeybindProbeModule implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         if (!enabled() || !plugin.getConfig().getBoolean(PATH + ".scan-on-join", true)) return;
-        long delay = Math.max(1, plugin.getConfig().getLong(PATH + ".join-delay-ticks", 40));
+        long delay = Math.max(1, plugin.getConfig().getLong(PATH + ".join-delay-ticks", 10));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline() || !enabled() || p.hasPermission(ModBlockerModule.BYPASS)) return;
             scan(p, null);
