@@ -51,7 +51,7 @@ public final class SmpCommand implements TabExecutor {
             default -> {
                 Msg.send(s, Theme.blue("/smp") + " open the settings menu");
                 Msg.send(s, Theme.blue("/smp reload") + "   " + Theme.blue("/smp itemban") + " <add|remove|list> [material]");
-                Msg.send(s, Theme.blue("/smp modprobe") + " <add|remove|list|mods|scan> ...");
+                Msg.send(s, Theme.blue("/smp modprobe") + " <add|remove|list|mods|scan|preview> ...");
             }
         }
         return true;
@@ -335,7 +335,8 @@ public final class SmpCommand implements TabExecutor {
                 if (plugin.keybindProbes.scan(t, s)) Msg.send(s, "Scanning " + Theme.yellow(Theme.esc(t.getName())) + " ...");
                 else Msg.send(s, Theme.red("Could not start the scan.") + " No probes, no free block next to them, or one is already running.");
             }
-            default -> Msg.send(s, "Usage " + Theme.blue("/smp modprobe <add|remove|list|mods|scan>"));
+            case "preview" -> plugin.modBlocker.preview(s);
+            default -> Msg.send(s, "Usage " + Theme.blue("/smp modprobe <add|remove|list|mods|scan|preview>"));
         }
     }
 
@@ -343,7 +344,7 @@ public final class SmpCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
         if (a.length == 1) out.addAll(List.of("menu", "reload", "itemban", "grace", "whitelist", "spawn", "rtp", "combat", "safezone", "itemlimit", "maintenance", "deatheffect", "modprobe"));
-        else if (a.length == 2 && a[0].equalsIgnoreCase("modprobe")) out.addAll(List.of("add", "remove", "list", "mods", "scan"));
+        else if (a.length == 2 && a[0].equalsIgnoreCase("modprobe")) out.addAll(List.of("add", "remove", "list", "mods", "scan", "preview"));
         else if (a.length == 3 && a[0].equalsIgnoreCase("modprobe") && a[1].equalsIgnoreCase("remove")) plugin.keybindProbes.mods().forEach(m -> out.add(m.replace(' ', '_')));
         else if (a.length == 3 && a[0].equalsIgnoreCase("modprobe") && a[1].equalsIgnoreCase("scan")) org.bukkit.Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
         else if (a.length == 2 && a[0].equalsIgnoreCase("deatheffect")) out.addAll(plugin.deathEffects.presets());

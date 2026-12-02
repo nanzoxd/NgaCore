@@ -20,6 +20,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.command.CommandSender;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -252,6 +254,21 @@ public final class ModBlockerModule implements Listener {
             // older API
         }
         turnAway(p, mods, brand, plugin.getConfig().getBoolean("mod-blocker.probes.kick", true));
+    }
+
+    /** Shows the kick screen in chat, for a player with a mod and for one who never answered the sign check. Nobody is kicked. */
+    public void preview(CommandSender to) {
+        Player who = to instanceof Player pl ? pl : null;
+        Component line = Component.text("───────── kick screen preview ─────────", NamedTextColor.DARK_GRAY);
+        to.sendMessage(Component.empty());
+        to.sendMessage(line);
+        to.sendMessage(Component.text("Player with a blocked mod:", NamedTextColor.GRAY));
+        to.sendMessage(screen(who, List.of("Freecam")));
+        to.sendMessage(Component.empty());
+        to.sendMessage(Component.text("Player who never answered the sign check:", NamedTextColor.GRAY));
+        to.sendMessage(screen(who, List.of("Unverified client (sign check blocked)")));
+        to.sendMessage(line);
+        to.sendMessage(Component.empty());
     }
 
     public Component screen(Player p, List<String> mods) {

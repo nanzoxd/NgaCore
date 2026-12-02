@@ -76,6 +76,13 @@ public final class ModBlockerMenu extends PagedGui<String> {
         probeLore.add(Lore.open());
         set(47, Items.of(Material.TRIPWIRE_HOOK).name(Theme.orange("Keybinding probes")).lore(probeLore).build(),
                 e -> new ProbeMenu(plugin, viewer, () -> this).open());
+        set(48, Items.of(Material.OAK_SIGN).name(Theme.orange("Kick screen preview"))
+                .lore(Theme.c(Theme.DIM, "Shows what a turned-away player sees."),
+                        Theme.c(Theme.DIM, "Nobody is kicked. Edit it under mod-blocker.screen."), " ", Lore.open()).build(),
+                e -> {
+                    viewer.closeInventory();
+                    plugin.modBlocker.preview(viewer);
+                });
         int n = plugin.modBlocker.attempts().size();
         set(52, Items.of(Material.PLAYER_HEAD).name(Theme.orange("Blocked attempts"))
                 .lore(Theme.yellow(n) + " " + Theme.c(Theme.DIM, n == 1 ? "player was turned away" : "players were turned away"),

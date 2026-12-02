@@ -69,7 +69,7 @@ public final class KeybindProbeModule implements Listener {
         final CommandSender requester;
         int round = 0;
         int attempt = 0;
-        boolean answered = false;
+        volatile boolean answered = false;
         BukkitTask openTask;
         BukkitTask closeTask;
         BukkitTask timeoutTask;
@@ -86,10 +86,24 @@ public final class KeybindProbeModule implements Listener {
     private final SMPCore plugin;
     private final ModBlockerModule blocker;
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
+    /** Reads the sign answer from the packet when ProtocolLib is installed; null otherwise. */
+    private ProbePacketHook hook;
 
     public KeybindProbeModule(SMPCore plugin, ModBlockerModule blocker) {
         this.plugin = plugin;
         this.blocker = blocker;
+        if (Bukkit.getPluginManager().getPlugin("ProtocolLib") != null) {
+            try {
+                hook = new ProbePacketHook(plugin, this::onPacketAnswer);
+                hook.register();
+                plugin.getLogger().info("Keybind probes: ProtocolLib found, invisible sign check is available.");
+            } catch (Throwable t) {
+                hook = null;
+                plugin.getLogger().warning("Keybind probes: ProtocolLib hook failed (" + t + "), the player has to close the sign himself.");
+            }
+        } else {
+            plugin.getLogger().info("Keybind probes: ProtocolLib not found, the sign stays open until the player closes it. Install ProtocolLib for the invisible check.");
+        }
     }
 
     // ---------------------------------------------------------------- config
@@ -223,7 +237,7 @@ public final class KeybindProbeModule implements Listener {
             end(pd);
             return false;
         }
-        long timeout = Math.max(20, plugin.getConfig().getLong(PATH + ".timeout-ticks", 100));
+        long timeout = Math.max(20, plugin.getConfig().getLong(PATH + ".answer-timeout-ticks", 300));
         pd.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (pending.get(p.getUniqueId()) == pd) finish(pd, false);
         }, timeout);
@@ -262,6 +276,40 @@ public final class KeybindProbeModule implements Listener {
 
     /** A free block close to the player, preferably above the head where it is never in view. */
     private Block findSpot(Player p) {
+        if (hook != null && plugin.getConfig().getBoolean(PATH + ".hidden-spot", true)) {
+            Block far = findFarSpot(p);
+            if (far != null) return far;
+        }
+        return findNearSpot(p);
+    }
+
+    private boolean freeBlock(World w, int x, int y, int z) {
+        if (y < w.getMinHeight() || y >= w.getMaxHeight() || !w.isChunkLoaded(x >> 4, z >> 4)) return false;
+        Block b = w.getBlockAt(x, y, z);
+        return (b.getType().isAir() || b.isReplaceable()) && !(b.getState() instanceof org.bukkit.block.TileState);
+    }
+
+    /**
+     * A free block more than the editing reach (4 blocks) away from the player, usually in the air above them. The client
+     * closes a sign screen by itself when the sign is out of reach, so the screen is gone again after a tick and the player
+     * never sees the sign or its text, but it still sends back what the sign said. Needs the packet hook to read that answer.
+     */
+    private Block findFarSpot(Player p) {
+        org.bukkit.Location l = p.getLocation();
+        World w = l.getWorld();
+        if (w == null) return null;
+        int x = l.getBlockX();
+        int y = l.getBlockY();
+        int z = l.getBlockZ();
+        int d = Math.max(5, plugin.getConfig().getInt(PATH + ".hidden-distance", 7));
+        int[] dys = {d, d + 1, d + 2, d + 4, d + 6, -d, -d - 1, -d - 2, -d - 4};
+        for (int dy : dys) if (freeBlock(w, x, y + dy, z)) return w.getBlockAt(x, y + dy, z);
+        int[][] flat = {{d, 0}, {-d, 0}, {0, d}, {0, -d}, {d, d}, {-d, -d}, {d, -d}, {-d, d}};
+        for (int[] f : flat) for (int dy = 0; dy <= 3; dy++) if (freeBlock(w, x + f[0], y + dy, z + f[1])) return w.getBlockAt(x + f[0], y + dy, z + f[1]);
+        return null;
+    }
+
+    private Block findNearSpot(Player p) {
         org.bukkit.Location l = p.getLocation();
         World w = l.getWorld();
         if (w == null) return null;
@@ -310,7 +358,7 @@ public final class KeybindProbeModule implements Listener {
         }
         pd.answered = false;
         long openDelay = Math.max(1, plugin.getConfig().getLong(PATH + ".open-delay-ticks", 1));
-        long closeDelay = Math.max(1, plugin.getConfig().getLong(PATH + ".close-delay-ticks", 1));
+        long closeDelay = Math.max(0, plugin.getConfig().getLong(PATH + ".auto-close-ticks", 3));
         pd.openTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (pending.get(p.getUniqueId()) != pd || !p.isOnline()) return;
             try {
@@ -320,9 +368,18 @@ public final class KeybindProbeModule implements Listener {
                 end(pd);
             }
         }, openDelay);
-        pd.closeTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (pending.get(p.getUniqueId()) == pd && p.isOnline()) p.closeInventory();
-        }, openDelay + closeDelay);
+        // auto-close-ticks > 0 and ProtocolLib installed: the sign is taken away after that many ticks, the client closes the screen
+        // by itself and sends its answer, which the packet hook reads (invisible check). Otherwise the player closes the sign himself.
+        if (closeDelay > 0 && hook != null) {
+            pd.closeTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (pending.get(p.getUniqueId()) != pd || !p.isOnline()) return;
+                try {
+                    pd.original.update(true, false);
+                } catch (Throwable t) {
+                    plugin.getLogger().warning("Keybind probe could not take its sign away: " + t.getMessage());
+                }
+            }, openDelay + closeDelay);
+        }
         return true;
     }
 
@@ -340,18 +397,30 @@ public final class KeybindProbeModule implements Listener {
         PlainTextComponentSerializer plain = PlainTextComponentSerializer.plainText();
         for (Component c : e.lines()) answer.add(plain.serialize(c));
         // finish on the next tick, never inside the sign event
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            if (pending.get(pd.player.getUniqueId()) != pd) return;
-            read(pd, answer);
-            if (pd.round + 1 < pd.rounds.size() && pd.player.isOnline()) {
-                cancel(pd.openTask);
-                cancel(pd.closeTask);
-                pd.original.update(true, false);
-                pd.round++;
-                if (startRound(pd)) return;
-            }
-            finish(pd, true);
-        });
+        Bukkit.getScheduler().runTask(plugin, () -> processAnswer(pd, answer));
+    }
+
+    /** Called from the network thread by the packet hook. @return true when the packet was a probe answer */
+    private boolean onPacketAnswer(Player p, List<String> lines) {
+        Pending pd = pending.get(p.getUniqueId());
+        if (pd == null || pd.answered) return false;
+        pd.answered = true;
+        List<String> answer = new ArrayList<>(lines);
+        Bukkit.getScheduler().runTask(plugin, () -> processAnswer(pd, answer));
+        return true;
+    }
+
+    private void processAnswer(Pending pd, List<String> answer) {
+        if (pending.get(pd.player.getUniqueId()) != pd) return;
+        read(pd, answer);
+        if (pd.round + 1 < pd.rounds.size() && pd.player.isOnline()) {
+            cancel(pd.openTask);
+            cancel(pd.closeTask);
+            pd.original.update(true, false);
+            pd.round++;
+            if (startRound(pd)) return;
+        }
+        finish(pd, true);
     }
 
     private void read(Pending pd, List<String> answer) {
@@ -402,7 +471,7 @@ public final class KeybindProbeModule implements Listener {
         if (!hits.isEmpty()) {
             blocker.flag(p, hits);
         } else if (!answered) {
-            int retries = Math.max(0, plugin.getConfig().getInt(PATH + ".no-answer-retries", 2));
+            int retries = Math.max(0, plugin.getConfig().getInt(PATH + ".no-answer-retries", 0));
             if (pd.attempt < retries) {
                 int next = pd.attempt + 1;
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -427,6 +496,7 @@ public final class KeybindProbeModule implements Listener {
 
     /** Gives every block back, used when the plugin stops. */
     public void shutdown() {
+        if (hook != null) hook.unregister();
         for (Pending pd : new ArrayList<>(pending.values())) {
             cancel(pd.openTask);
             cancel(pd.closeTask);
@@ -446,7 +516,7 @@ public final class KeybindProbeModule implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         if (!enabled() || !plugin.getConfig().getBoolean(PATH + ".scan-on-join", true)) return;
-        long delay = Math.max(1, plugin.getConfig().getLong(PATH + ".join-delay-ticks", 10));
+        long delay = Math.max(1, plugin.getConfig().getLong(PATH + ".join-delay-ticks", 20));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline() || !enabled() || p.hasPermission(ModBlockerModule.BYPASS)) return;
             scan(p, null);

@@ -533,13 +533,16 @@ mod-blocker:
   probes:
     enabled: true
     scan-on-join: true
-    join-delay-ticks: 10         # wait after join before the scan
-    open-delay-ticks: 1          # 1 = invisible: the sign screen opens and closes within 1-2 ticks, the sign sits above the head
-    close-delay-ticks: 1         # raise both (e.g. 3 and 6) only if players with high ping never answer
-    timeout-ticks: 60            # no answer after this long counts as "no answer"
+    join-delay-ticks: 20         # wait after join before the scan
+    open-delay-ticks: 1          # sign data must reach the client before the screen opens
+    hidden-spot: true            # HIDDEN check (needs ProtocolLib, like FreecamGuard): the sign is put out of the player's reach, the client closes
+                                 # its screen by itself within a tick, so the sign and its text are never seen. The answer is read from the packet.
+    hidden-distance: 7           # blocks away from the player (more than 4 is needed so the client closes it)
+    auto-close-ticks: 3          # safety net: if the screen is still open after this many ticks the sign is taken away to close it (0 = off)
+    answer-timeout-ticks: 100    # give up waiting for an answer after this long (100 = 5 s; raise it if players have to close the sign themselves)
     kick: true                   # false = only tell staff and record the attempt
     alert-no-response: true      # tell staff when a client never answers (sign screen blocked, or lag)
-    no-answer-retries: 2         # scan again this many times before treating silence as a block
+    no-answer-retries: 0         # scan again this many times before treating silence as a block
     kick-no-answer: true         # a client that still never answers (hides the sign screen to dodge the scan) is kicked
     list:
       - { key: "key.wurst.zoom", mod: "Wurst", enabled: true }
