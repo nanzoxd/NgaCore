@@ -59,6 +59,13 @@ public final class Menus {
                         "Also blocks commands and plugins from sending players into a closed dimension.")), parent);
     }
 
+    public static Gui locatorBar(SMPCore plugin, Player p, Supplier<Gui> parent) {
+        return new ToggleMenu(plugin, p, "Locator Bar", List.of(
+                new ToggleMenu.Toggle(Material.GRASS_BLOCK, "Overworld", "tweaks.locator-bar.overworld", "Locator bar in the Overworld."),
+                new ToggleMenu.Toggle(Material.NETHERRACK, "Nether", "tweaks.locator-bar.nether", "Locator bar in the Nether."),
+                new ToggleMenu.Toggle(Material.END_STONE, "End", "tweaks.locator-bar.end", "Locator bar in the End.")), parent);
+    }
+
     public static Gui itemBanOptions(SMPCore plugin, Player p, Supplier<Gui> parent) {
         return new ToggleMenu(plugin, p, "Item Ban Options", List.of(
                 new ToggleMenu.Toggle(Material.BARRIER, "Item ban", "item-ban.enabled", "Master switch for the item ban list."),

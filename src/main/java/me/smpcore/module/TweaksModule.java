@@ -59,14 +59,30 @@ public final class TweaksModule implements Listener, CommandExecutor {
 
     public TweaksModule(SMPCore plugin) {
         this.plugin = plugin;
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            boolean hide = on("hide-locator-bar");
-            for (World w : Bukkit.getWorlds()) {
-                if (!Boolean.valueOf(!hide).equals(w.getGameRuleValue(GameRule.LOCATOR_BAR))) {
-                    w.setGameRule(GameRule.LOCATOR_BAR, !hide);
-                }
+        // locator bar = the vanilla gamerule, set per world (checked every second so a /smp menu change applies right away)
+        Bukkit.getScheduler().runTaskTimer(plugin, this::applyLocatorBar, 40L, 20L);
+    }
+
+    /** Whether the locator bar should be on in this world: hide-locator-bar (everywhere off) > world override > dimension. */
+    public boolean locatorBarOn(World w) {
+        if (on("hide-locator-bar")) return false;
+        var c = plugin.getConfig();
+        String byWorld = "tweaks.locator-bar.worlds." + w.getName();
+        if (c.isSet(byWorld)) return c.getBoolean(byWorld);
+        return switch (w.getEnvironment()) {
+            case NETHER -> c.getBoolean("tweaks.locator-bar.nether", false);
+            case THE_END -> c.getBoolean("tweaks.locator-bar.end", true);
+            default -> c.getBoolean("tweaks.locator-bar.overworld", true);
+        };
+    }
+
+    public void applyLocatorBar() {
+        for (World w : Bukkit.getWorlds()) {
+            boolean want = locatorBarOn(w);
+            if (!Boolean.valueOf(want).equals(w.getGameRuleValue(GameRule.LOCATOR_BAR))) {
+                w.setGameRule(GameRule.LOCATOR_BAR, want);
             }
-        }, 40L, 100L);
+        }
     }
 
     private boolean on(String key) {

@@ -53,6 +53,7 @@ public final class ChatModule implements Listener {
 
     private final SMPCore plugin;
     private final Map<UUID, Long> lastSent = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> pendingStamp = new ConcurrentHashMap<>();
     private final Map<UUID, String> lastMsg = new ConcurrentHashMap<>();
     private final Map<UUID, String> lastPm = new ConcurrentHashMap<>();
     private final Map<UUID, Long> mentioned = new ConcurrentHashMap<>();
@@ -71,6 +72,11 @@ public final class ChatModule implements Listener {
 
     private boolean on(String path) {
         return c().getBoolean("chat.enabled") && c().getBoolean(path);
+    }
+
+    /** chat.safe-mode: only block / cancel (cooldown, duplicates, links, words); never rewrite or re-render a message. */
+    private boolean safe() {
+        return c().getBoolean("chat.safe-mode", false);
     }
 
     private String text(String key) {
@@ -96,6 +102,31 @@ public final class ChatModule implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onChat(AsyncChatEvent e) {
+        try {
+            handle(e);
+        } catch (Throwable t) {
+            // never leave a player unable to chat: let the message go through as plain vanilla chat
+            UUID id = e.getPlayer().getUniqueId();
+            lastSent.remove(id);
+            lastMsg.remove(id);
+            pendingStamp.remove(id);
+            e.renderer(net.kyori.adventure.chat.ChatRenderer.defaultRenderer());
+            plugin.getLogger().warning("Chat handling failed for " + e.getPlayer().getName() + ", sent as plain chat: " + t);
+        }
+    }
+
+    /** A message that is blocked by another plugin after ours must not start our cooldown / duplicate check. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChatResult(AsyncChatEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        Long stamp = pendingStamp.remove(id);
+        if (stamp != null && e.isCancelled()) {
+            lastSent.remove(id, stamp);
+            lastMsg.remove(id);
+        }
+    }
+
+    private void handle(AsyncChatEvent e) {
         if (!c().getBoolean("chat.enabled")) return;
         Player p = e.getPlayer();
         UUID id = p.getUniqueId();
@@ -143,8 +174,10 @@ public final class ChatModule implements Listener {
                         reject(p, text("blocked-word"));
                         return;
                     }
-                    plain = censored;
-                    msg = Component.text(plain);
+                    if (!safe()) {
+                        plain = censored;
+                        msg = Component.text(plain);
+                    }
                 }
             }
             if (c().getBoolean("chat.caps.enabled")) {
@@ -157,16 +190,19 @@ public final class ChatModule implements Listener {
                 }
                 if (letters >= c().getInt("chat.caps.min-length", 8)
                         && upper * 100 / letters > c().getInt("chat.caps.max-percent", 70)) {
-                    plain = plain.toLowerCase();
-                    msg = Component.text(plain);
+                    if (!safe()) {
+                        plain = plain.toLowerCase();
+                        msg = Component.text(plain);
+                    }
                 }
             }
         }
 
         lastSent.put(id, now);
         lastMsg.put(id, plain.trim());
+        pendingStamp.put(id, now);
 
-        if (c().getBoolean("chat.mentions.enabled")) {
+        if (!safe() && c().getBoolean("chat.mentions.enabled")) {
             Set<Player> notify = new LinkedHashSet<>();
             long window = (long) (c().getDouble("chat.mentions.window-seconds", 60) * 1000);
             TextColor blue = TextColor.fromHexString(Theme.BLUE);
@@ -189,25 +225,39 @@ public final class ChatModule implements Listener {
                 });
             }
         }
-        e.message(msg);
+        if (!safe()) e.message(msg);
 
-        if (c().getBoolean("chat.format.enabled", true)) {
+        if (!safe() && c().getBoolean("chat.format.enabled", true)) {
             String fmt = c().getString("chat.format.text", "<phead><teamtag><gray><player><chatsuffix> : <white><message>");
+            // The line is the same for every viewer, so it is built once (not once per viewer) and can never throw:
+            // if anything in the fancy format fails, the player still gets a plain "name : message" line.
+            final java.util.concurrent.atomic.AtomicReference<Component> built = new java.util.concurrent.atomic.AtomicReference<>();
             e.renderer((source, name, message, viewer) -> {
-                Decor d = decor(source);
-                // what other chat plugins put around the name (Teams, LuckPerms chat, Essentials...), taken automatically;
-                // the Teams placeholders are only the fallback when nothing arrived through the old chat format
-                Component tag = d.prefix().equals(Component.empty()) ? teamTag(source) : d.prefix();
-                return Theme.MM.deserialize(Papi.apply(source, fmt),
-                    TagResolver.resolver(
-                            Placeholder.component("phead", head(source)),
-                            Placeholder.component("player", shown(source, name).applyFallbackStyle(d.carry())),
-                            Placeholder.component("teamtag", tag),
-                            Placeholder.component("chatsuffix", d.suffix()),
-                            Placeholder.component("prefix", teamPart(source, true)),
-                            Placeholder.component("suffix", teamPart(source, false)),
-                            Placeholder.unparsed("team", teamName(source)),
-                            Placeholder.component("message", message)));
+                Component line = built.get();
+                if (line != null) return line;
+                try {
+                    Decor d = decor(source);
+                    // what other chat plugins put around the name (Teams, LuckPerms chat, Essentials...), taken automatically;
+                    // the Teams placeholders are only the fallback when nothing arrived through the old chat format
+                    Component tag = d.prefix().equals(Component.empty()) ? teamTag(source) : d.prefix();
+                    line = Theme.MM.deserialize(Papi.apply(source, fmt),
+                        TagResolver.resolver(
+                                Placeholder.component("phead", c().getBoolean("chat.heads.in-chat", true) ? head(source) : Component.empty()),
+                                Placeholder.component("player", shown(source, name).applyFallbackStyle(d.carry())),
+                                Placeholder.component("teamtag", tag),
+                                Placeholder.component("chatsuffix", d.suffix()),
+                                Placeholder.component("prefix", teamPart(source, true)),
+                                Placeholder.component("suffix", teamPart(source, false)),
+                                Placeholder.unparsed("team", teamName(source)),
+                                Placeholder.component("message", message)));
+                } catch (Throwable t) {
+                    plugin.getLogger().warning("Chat format failed for " + source.getName() + ", using plain format: " + t);
+                    line = Component.text().append(name.colorIfAbsent(TextColor.fromHexString(Theme.TEXT)))
+                            .append(Component.text(" : ", TextColor.fromHexString(Theme.TEXT)))
+                            .append(message).build();
+                }
+                built.set(line);
+                return line;
             });
         }
     }
@@ -406,6 +456,7 @@ public final class ChatModule implements Listener {
         UUID id = e.getPlayer().getUniqueId();
         lastSent.remove(id);
         lastMsg.remove(id);
+        pendingStamp.remove(id);
         lastPm.remove(id);
         mentioned.remove(id);
         replyTo.remove(id);

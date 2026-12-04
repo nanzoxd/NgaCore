@@ -160,6 +160,8 @@ public final class Features {
                 // World
                 new Feature(Category.WORLD, Material.END_PORTAL_FRAME, "Dimension Ban", "", null, null, dimensions()),
                 sw(Category.WORLD, Material.RED_BED, "One Player Sleep", "One sleeping player skips the night.", "one-player-sleep"),
+                new Feature(Category.WORLD, Material.RECOVERY_COMPASS, "Locator Bar", "Turn the locator bar on or off per dimension.", null,
+                        (p, back) -> Menus.locatorBar(plugin, p, back).open()),
                 sw(Category.WORLD, Material.COMPASS, "Hide Locator Bar", "Turns the locator bar off in every world.", "hide-locator-bar"),
                 sw(Category.WORLD, Material.SAND, "No Falling Blocks", "Sand and gravel stay put.", "no-falling-blocks"),
                 sw(Category.WORLD, Material.FLINT_AND_STEEL, "No Fire Spread", "Fire can't spread or burn blocks.", "no-fire-spread"),

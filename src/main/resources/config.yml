@@ -350,6 +350,9 @@ tempban:
 # ── Chat moderation ───────────────────────────────────────────
 chat:
   enabled: true
+  # Troubleshooting for "Chat validation error": true = SMPCore only blocks messages (cooldown, duplicates, links,
+  # words) and never rewrites or re-renders them, so vanilla chat handles the line. Try this first.
+  safe-mode: false
   format:
     enabled: true
     # <phead> = player head (1.21.9+), <player> = name (with team colour, prefix, suffix), <message> = text
@@ -366,7 +369,7 @@ chat:
   private-messages: { enabled: true }
   join-leave: { enabled: true, old-style: false }   # false = [+] / [-]   true = the old arrows → / ←  (toggle in /smp, Chat)
   # Player head next to names. Needs a Minecraft 1.21.9+ server AND client (older clients just see no head).
-  heads: { enabled: true, deaths: true }
+  heads: { enabled: true, deaths: true, in-chat: true }   # in-chat: false = no head in normal chat lines (join / leave / deaths keep it)
   # Shows the tag of the "Teams" plugin in chat. It follows Teams' own display.chat settings (show tag / name, small caps, owner crown).
   team-tag: { enabled: true, owner-rank-text: "Owner" }
   death-messages: { enabled: true, combat-window-seconds: 10, kill-icon: "⚔" }
@@ -463,7 +466,14 @@ punish:
 # ── Tweaks (switch them in /smp -> Gameplay Tweaks / Protection and Rules) ──
 tweaks:
   one-player-sleep: false
-  hide-locator-bar: false
+  hide-locator-bar: false        # true = locator bar off in EVERY world (overrides the lines below)
+  # Locator bar per dimension (sets the vanilla "locator_bar" gamerule of each world). /smp -> World -> Locator Bar
+  locator-bar:
+    overworld: true
+    nether: false
+    end: true
+    # worlds:               # optional per-world override by world name, wins over the dimension
+    #   world_resource: false
   totem-keep-effects: false
   anvil-no-limit: false
   armor-stand-arms: false
