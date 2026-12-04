@@ -110,7 +110,7 @@ public final class ChatModule implements Listener {
             lastSent.remove(id);
             lastMsg.remove(id);
             pendingStamp.remove(id);
-            e.renderer(net.kyori.adventure.chat.ChatRenderer.defaultRenderer());
+            e.renderer(io.papermc.paper.chat.ChatRenderer.defaultRenderer());
             plugin.getLogger().warning("Chat handling failed for " + e.getPlayer().getName() + ", sent as plain chat: " + t);
         }
     }
