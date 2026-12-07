@@ -1,0 +1,1 @@
+- **Mace Ban** (`mace-ban`, `/smp` -> PVP -> Mace Ban): the mace can't be crafted at a crafting table or a Crafter. Maces players already own are untouched. On by default; bypass `smpcore.bypass.itemban`.

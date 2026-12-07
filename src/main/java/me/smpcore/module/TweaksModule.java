@@ -98,6 +98,10 @@ public final class TweaksModule implements Listener, CommandExecutor {
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         if (!(s instanceof Player p)) return true;
+        if (!p.hasPermission("smpcore.pvp")) {
+            Msg.send(p, Theme.red("You don't have permission to do that."));
+            return true;
+        }
         boolean nowOff = pvpOff.add(p.getUniqueId());
         if (!nowOff) pvpOff.remove(p.getUniqueId());
         Msg.send(p, "pvp " + (nowOff ? Theme.red("disabled") : Theme.green("enabled")));

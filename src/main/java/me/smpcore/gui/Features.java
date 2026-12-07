@@ -106,6 +106,7 @@ public final class Features {
                         (p, back) -> new Menus.Spears(plugin, p, back).open()),
                 new Feature(Category.PVP, Material.NETHERITE_CHESTPLATE, "Netherite Ban", "Ban netherite upgrades at the Smithing Table.", "netherite-ban.enabled",
                         (p, back) -> new Menus.Netherite(plugin, p, back).open()),
+                new Feature(Category.PVP, Material.MACE, "Mace Ban", "Maces can't be crafted (table or crafter).", "mace-ban.enabled", null),
                 new Feature(Category.PVP, Material.POTION, "Potion Limiter", "Dialog: search an effect, set a limit.", "potion-limiter.enabled",
                         (p, back) -> LimiterDialogs.potions(plugin, p, potions, () -> back.get().open())),
                 new Feature(Category.PVP, Material.ENCHANTED_BOOK, "Enchant Limiter", "Dialog: search an enchant, set a limit.", "enchant-limiter.enabled",

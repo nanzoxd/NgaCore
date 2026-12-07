@@ -6,6 +6,7 @@ import com.github.retrooper.packetevents.event.PacketListenerCommon;
 import com.github.retrooper.packetevents.event.PacketListenerPriority;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.nbt.NBTByte;
+import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.nbt.NBTCompound;
 import com.github.retrooper.packetevents.protocol.nbt.NBTList;
 import com.github.retrooper.packetevents.protocol.nbt.NBTString;
@@ -80,6 +81,31 @@ final class ProbePackets {
         } catch (Throwable ignored) {
             // shutting down
         }
+    }
+
+    /**
+     * True when the player's client is older than 1.19.4, e.g. a 1.16 client joining through ViaVersion. Those clients
+     * don't know the translation "fallback" and show the raw key for a missing translation, so the sign check must not
+     * judge them by it. Asks PacketEvents first, then ViaVersion. False when the version can't be told.
+     */
+    boolean legacyClient(Player p) {
+        try {
+            ClientVersion v = PacketEvents.getAPI().getPlayerManager().getClientVersion(p);
+            if (v != null && v != ClientVersion.UNKNOWN) return v.isOlderThan(ClientVersion.V_1_19_4);
+        } catch (Throwable ignored) {
+            // fall through to ViaVersion
+        }
+        try {
+            Class<?> via = Class.forName("com.viaversion.viaversion.api.Via");
+            Object api = via.getMethod("getAPI").invoke(null);
+            Class<?> apiType = Class.forName("com.viaversion.viaversion.api.ViaAPI");
+            Object protocol = apiType.getMethod("getPlayerVersion", UUID.class).invoke(api, p.getUniqueId());
+            // 762 = 1.19.4
+            if (protocol instanceof Integer i && i > 0) return i < 762;
+        } catch (Throwable ignored) {
+            // ViaVersion not installed
+        }
+        return false;
     }
 
     /** Shows the fake sign editor to the player. Call on the main thread. */

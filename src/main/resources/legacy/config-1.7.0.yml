@@ -1,0 +1,657 @@
+# ──────────────────────────────────────────────────────────────
+#  SMPCore config. Almost everything here can be changed in-game
+#  with /smp. Text uses MiniMessage: https://docs.advntr.dev/minimessage
+# ──────────────────────────────────────────────────────────────
+prefix: "<#6981ab>[</#6981ab><bold><gradient:#C3C3C3:#E7E7E7:#E7E7E7>ꜱᴍᴘ</gradient></bold><#6981ab>]</#6981ab> "
+
+# ── Damage limiters ───────────────────────────────────────────
+# max = highest final damage (in HP, 2 HP = 1 heart) one hit can deal.
+damage-limiters:
+  enabled: true
+  players-only: true
+  limits:
+    mace:            { enabled: true,  max: 20.0 }
+    spear:           { enabled: false, max: 20.0 }
+    trident:         { enabled: false, max: 20.0 }
+    bow:             { enabled: false, max: 20.0 }
+    crossbow:        { enabled: false, max: 20.0 }
+    tnt:             { enabled: false, max: 20.0 }
+    tnt_minecart:    { enabled: true,  max: 8.0 }
+    end_crystal:     { enabled: false, max: 20.0 }
+    block_explosion: { enabled: false, max: 20.0 }
+    wind_charge:     { enabled: false, max: 20.0 }
+
+# ── Cooldowns (shown on the item itself in-game) ──────────────
+cooldowns:
+  enabled: true
+  items:
+    mace:                   { enabled: true,  seconds: 60.0 }
+    spear:                  { enabled: false, seconds: 10.0 }
+    wind_charge:            { enabled: false, seconds: 5.0 }
+    ender_pearl:            { enabled: false, seconds: 15.0 }
+    golden_apple:           { enabled: false, seconds: 10.0 }
+    enchanted_golden_apple: { enabled: false, seconds: 60.0 }
+    chorus_fruit:           { enabled: false, seconds: 10.0 }
+    firework_rocket:        { enabled: false, seconds: 5.0 }
+    trident:                { enabled: false, seconds: 10.0 }
+    string:                 { enabled: false, seconds: 30.0 }   # /string cooldown, see the String section below
+  message: "<#FFAA33><item></#FFAA33> <#9babc7>ready in</#9babc7> <#FFE45C><time>s"
+  sound: "entity.villager.no"
+
+# ── String (Cooldowns menu: Q switches a row on / off) ────────
+# /string fills every empty slot of your inventory with string. It is on when cooldowns.items.string.enabled is true.
+# String despawn: dropped string is removed instantly (0 seconds) or after that many seconds. It stops string farm lag.
+string-despawn: { enabled: false, seconds: 0.0 }
+string:
+  sound-success: { sound: entity.item.pickup, volume: 1.0, pitch: 1.2 }
+  sound-fail: { sound: entity.villager.no, volume: 1.0, pitch: 1.0 }
+  messages:
+    filled: "<#9babc7>Filled your inventory with <#FFE45C><amount> string</#FFE45C><#9babc7>."
+    no-space: "<#FF5555>No space in your inventory.</#FF5555> <#9babc7>Free a slot first."
+    wait: "<#9babc7>Wait <#FFE45C><time>s</#FFE45C> <#9babc7>before using /string again."
+    disabled: "<#FF5555>/string is disabled.</#FF5555>"
+
+# ── Item ban (also used by the Spear Ban menu)
+# whitelist: custom weapons that stay allowed even when their base item is banned. Add them in /smp -> Spear Ban ->
+# Custom weapon whitelist, or hold one and run /smp whitelist add. Each entry matches by material plus the details
+# it recorded (model, cmd = custom model data, name, tags). ──────────────
+item-ban:
+  enabled: true
+  remove-from-inventories: true   # scan inventories every 5s and delete banned items
+  block-use: true
+  block-placing: true
+  block-containers: true          # banned items can't be put into or taken out of chests, hoppers and so on
+  banned: []                      # whole item types
+  exact: []                       # exact items (enchanted books, potions, named items), managed in the menu
+  whitelist: []                   # custom weapons allowed even if their base item is banned (managed in the menu)
+  message: "That item is <#FF5555>banned</#FF5555> on this server."
+
+# ── Item limit (/smp -> Item Limit) ───────────────────────────
+# A player can carry only N of an item, the rest is dropped from the inventory. Bypass: smpcore.bypass.itemlimit
+item-limit:
+  enabled: false
+  default-limit: 2                # limit given to newly added items
+  message: "<#9babc7>You can only carry <#FFE45C><limit> <#FF5555><item></#FF5555><#9babc7>."
+  rules: []                       # managed in the menu (exact items are saved with their enchantments, potion type ...)
+
+# ── Anti Health Indicator (needs ProtocolLib) ─────────────────
+# Hides the health of other entities from health indicator mods and hacked clients, plus a few other leaks.
+anti-health:
+  enabled: true
+  health: true                    # health of other entities
+  ignore-vehicles: true           # but not the vehicle you ride (vanilla shows its bar)
+  ignore-tamed-dogs: true         # the tail position shows a dog's health in vanilla
+  ignore-enderdragon: true        # filtering it breaks the death animation
+  ignore-wither: true             # filtering it breaks the shine below half health
+  show-irongolem-cracks: true     # iron golem health is sent in steps of 25 so the cracks still show
+  absorption: true                # absorption hearts of other players
+  air: false                      # air bubbles of other entities
+  saturation: true                # your own saturation
+  enchantseed: true               # the enchanting table seed
+  absorption-index: 0             # 0 = automatic (15 up to 1.21.8, 17 on 1.21.9+); set it if your server differs
+
+# ── Netherite ban (Netherite menu) ────────────────────────────
+# Only armour and tools (and the spear). A banned piece can't be upgraded at the Smithing Table.
+# Players can still hold, wear and use netherite they already have. Bypass: smpcore.bypass.itemban
+netherite-ban:
+  enabled: true
+  items: []          # e.g. [NETHERITE_HELMET, NETHERITE_SWORD]
+  message: "That netherite upgrade is <#FF5555>banned</#FF5555> on this server."
+
+# ── Insta Restock (switch in /smp -> Util) ────────────────────
+# Villagers and wandering traders restock the moment a trade screen opens or a trade is made.
+instarestock:
+  enabled: false
+  wandering-traders: true
+  disable-price-penalty: true     # also resets demand so prices go back to normal
+  cooldown-seconds: 0             # 0 = instant every time
+  villager-blacklist: []          # professions to skip, e.g. [librarian]
+
+# ── Combat (/smp -> PVP -> Combat) ────────────────────────────
+# Hitting or being hit by a player starts the timer. Action bar: "🕛 ᴄᴏᴍʙᴀᴛ : 20" in the [MSG] red (#850120).
+# While it runs: blocked commands are refused, logging out kills you, and you can't walk into a safe zone.
+# Players in a safe zone can't hit or be hit by other players. Bypass: smpcore.bypass.combat
+combat:
+  enabled: true
+  seconds: 20                    # change in game with /smp combat seconds <n>
+  commands:
+    enabled: true
+    mode: blacklist              # blacklist = block the "blocked" list, whitelist = block everything except "allowed"
+    blocked: [spawn, warp, warps, home, homes, rtp, tpa, tpahere, tpaccept, tpacancel, back, ec, enderchest, vanish, v, logout]
+    allowed: [msg, tell, w, whisper, pm, reply, r]
+  logout:
+    punish: true                 # logging out while tagged
+    kill: true                   # kill the player (items drop)
+    broadcast: true
+    exempt-kick: true            # staff kicks are not punished
+  block-spawn-warp: true         # /spawn, /warp and the /warps menu are refused while tagged (also cancels a countdown)
+  safe-zone:
+    enabled: true
+    spawn-radius: 25             # blocks around /spawn that are safe (0 = off). Set with /smp safezone spawn <radius>
+    block-pvp: true              # no player damage in a safe zone
+    block-entry: true            # tagged players can't walk, pearl or chorus into a safe zone
+    zones: {}                    # made with /smp safezone add <name> <radius> (where you stand)
+    auto:                        # safe zones that are set up automatically
+      worldguard: true           # every WorldGuard region with the flag pvp: deny is a safe zone (needs WorldGuard)
+      warps-radius: 0            # make every /setwarp spot a safe zone with this radius (0 = off)
+      notify: true               # tell players when they enter or leave a safe zone
+  rejoin:                        # "rejoin time": a player who disconnects in combat gets a while to log back in
+    enabled: false               #   in time: no penalty. Too late: killed (when they next join, see README), items drop where they logged out
+    seconds: 30                  #   how long they have (change with /smp combat rejoin <seconds>)
+    retag: true                  #   returning players are tagged again for the combat time they had left
+    broadcast: true              #   announce the disconnect and when time runs out
+  titles: true                   # show the big title text for tagged / ended
+  messages:
+    bar: "<#850120>🕛 ᴄᴏᴍʙᴀᴛ : <time>"
+    tagged: "<#9babc7>You are in <#850120>combat</#850120>. <#FF5555>Don't log out.</#FF5555>"
+    ended: "<#9babc7>You are <#55FF7F>out of combat</#55FF7F>. <#9babc7>You can use commands again."
+    rejoin-quit: "<#FF5555><player> <#9babc7>disconnected in <#850120>combat</#850120>. They have <#FFE45C><time>s</#FFE45C> to rejoin"
+    rejoin-expired: "<#FF5555><player> <#9babc7>did not rejoin in time <#850120>(combat logout)"
+    rejoin-ok: "<#9babc7>Welcome back! You rejoined in time, <#55FF7F>no penalty</#55FF7F>. <#850120>Combat</#850120> <#9babc7>resumes for <#FFE45C><time>s"
+    rejoin-ok-title: "<#55FF7F><bold>ʏᴏᴜ ʀᴇᴊᴏɪɴᴇᴅ ɪɴ ᴛɪᴍᴇ"
+    rejoin-ok-subtitle: "<#9babc7>No penalty"
+    rejoin-late: "<#9babc7>You did not rejoin in time after disconnecting in <#850120>combat</#850120> <#9babc7>and were <#FF5555>killed</#FF5555>."
+    rejoin-late-title: "<#FF5555><bold>ᴄᴏᴍʙᴀᴛ ʟᴏɢᴏᴜᴛ"
+    rejoin-late-subtitle: "<#9babc7>You did not come back in time"
+    ended-title: "<#55FF7F><bold>ᴏᴜᴛ ᴏꜰ ᴄᴏᴍʙᴀᴛ"
+    ended-subtitle: "<#9babc7>You are safe now"
+    tagged-title: "<#850120><bold>ɪɴ ᴄᴏᴍʙᴀᴛ"
+    tagged-subtitle: "<#FF5555>Don't log out"
+    safe-enter: "<#55FF7F>You entered a safe zone <#9babc7>· PvP is off here"
+    safe-leave: "<#FF5555>You left the safe zone <#9babc7>· PvP is on"
+    command: "<#FF5555>/<command></#FF5555> <#9babc7>is blocked in combat.</#9babc7> <#FFAA33><time>s</#FFAA33> <#9babc7>left."
+    logout: "<#FF5555><player></#FF5555> <#9babc7>logged out in</#9babc7> <#850120>combat</#850120><#9babc7>."
+    safe-entry: "<#9babc7>The safe zone is <#FF5555>closed</#FF5555> <#9babc7>while you are in combat.</#9babc7> <#FFAA33><time>s</#FFAA33> <#9babc7>left."
+    spawn-blocked: "<#9babc7>You can't teleport while in <#850120>combat</#850120><#9babc7>.</#9babc7> <#FFAA33><time>s</#FFAA33> <#9babc7>left.</#9babc7>"
+    safe-pvp: "<#9babc7>PvP is <#FF5555>off</#FF5555> <#9babc7>in the safe zone."
+
+# ── Grace (switch in /smp -> PVP -> Grace) ───────────────────
+# Resistance IV + Saturation for 30 minutes and a sidebar clock "[clock] ɢʀᴀᴄᴇ / 30:00".
+# The clock is green, then yellow, orange and red as time runs out.
+# Time only counts while the player is online. /smp grace start <player|all> restarts it.
+grace:
+  enabled: false
+  minutes: 30
+  on-join: true                  # grace is given on a player's FIRST join only
+  on-respawn: false              # restart grace after every death
+  resistance: { enabled: true, level: 4 }
+  saturation: { enabled: true }
+  scoreboard: { enabled: true, icon: "<sprite:items:item/clock_00>", title: "ɢʀᴀᴄᴇ", pad: 3 }   # white bold small-caps title; icon is any MiniMessage text; time centred with pad spaces
+
+# ── Spawn and warps (/spawn /setspawn /warp /warps /setwarp /delwarp) ──
+warps:
+  enabled: true                  # /warp /warps /setwarp /delwarp (switch in /smp -> Util -> Warps)
+spawn:
+  enabled: true                  # /spawn /setspawn (switch in /smp -> Util -> Spawn)
+  delay-seconds: 5               # how many seconds players wait before teleporting (0 = instant)
+  cancel-on-move: true           # moving cancels the teleport
+  cancel-on-damage: true         # taking damage cancels it too
+  respawn-at-spawn: false        # respawn at /spawn when the player has no bed or anchor
+
+# ── Random TP on first join ──────────────────────────────────
+# New players (first join only) are sent to a random safe spot within radius blocks of the centre.
+random-tp:
+  enabled: false
+  radius: 5000
+  center: spawn                  # spawn, world (the world spawn) or "x,z" such as "0,0"
+  world: ""                      # blank = the main world
+  tries: 30                      # spots to try before giving up (new players then stay where they are)
+  respawn:
+    enabled: false               # random spawn after death
+    only-without-bed: true       # players with a bed or respawn anchor still respawn there
+    pool: 4                      # spots kept ready, so respawning is instant
+    message: true
+
+# ── Death effects (/smp -> Util -> Death Effects) ─────────────
+# Sounds, particles and fireworks where a player dies. Only players within "radius" blocks hear and see it.
+# preset: one of the names below or RANDOM. Test one with /smp deatheffect <preset>.
+# A step can have: sound (volume, pitch), particle (count, spread, speed, height, block), firework (list of colours,
+# fade, shape BALL|BALL_LARGE|STAR|BURST|CREEPER, flicker, trail) and delay (ticks). Add your own presets freely.
+death-effects:
+  enabled: false
+  preset: SOUL_FIREWORK
+  radius: 40
+  presets:
+    WITHER:
+      - { sound: entity.wither.spawn, volume: 0.9, pitch: 1.0 }
+      - { particle: SOUL_FIRE_FLAME, count: 90, spread: 0.5, speed: 0.08 }
+    GLASS:
+      - { sound: block.glass.break, volume: 1.2, pitch: 0.9 }
+      - { sound: block.glass.break, volume: 1.0, pitch: 1.4, delay: 3 }
+      - { particle: BLOCK, block: GLASS, count: 80, spread: 0.6, speed: 0.1 }
+    SOUL_FIREWORK:
+      - { sound: particle.soul_escape, volume: 1.0, pitch: 0.8 }
+      - { particle: SOUL, count: 50, spread: 0.4, speed: 0.06 }
+      - { firework: ["#3FA9FF", "#9AD7FF"], fade: ["#FFFFFF"], shape: BALL_LARGE, flicker: true, delay: 8 }
+      - { sound: entity.firework_rocket.twinkle, volume: 1.0, pitch: 0.9, delay: 8 }
+    WITHER_GLASS:
+      - { sound: entity.wither.spawn, volume: 0.8, pitch: 1.1 }
+      - { sound: block.glass.break, volume: 1.2, pitch: 0.8, delay: 6 }
+      - { particle: SOUL_FIRE_FLAME, count: 70, spread: 0.5, speed: 0.07 }
+      - { particle: BLOCK, block: GLASS, count: 70, spread: 0.7, speed: 0.12, delay: 6 }
+    THUNDER_SOUL:
+      - { sound: entity.lightning_bolt.thunder, volume: 1.0, pitch: 1.0 }
+      - { particle: ELECTRIC_SPARK, count: 60, spread: 0.6, speed: 0.3 }
+      - { particle: SOUL, count: 40, spread: 0.5, speed: 0.05, delay: 4 }
+    BLUE_BURST:
+      - { sound: entity.firework_rocket.large_blast, volume: 1.2, pitch: 0.9 }
+      - { firework: ["#2D6BFF", "#7FD6FF"], shape: STAR, trail: true }
+      - { particle: SOUL_FIRE_FLAME, count: 60, spread: 0.7, speed: 0.1, delay: 2 }
+    SCULK:
+      - { sound: entity.warden.sonic_boom, volume: 0.8, pitch: 1.3 }
+      - { particle: SCULK_SOUL, count: 60, spread: 0.5, speed: 0.06 }
+    ENDER:
+      - { sound: entity.enderman.teleport, volume: 1.0, pitch: 0.6 }
+      - { sound: block.beacon.deactivate, volume: 1.0, pitch: 0.8, delay: 4 }
+      - { particle: PORTAL, count: 120, spread: 0.6, speed: 0.8 }
+
+# ── Staff tools (/vanish /freeze /invsee /endersee) ───────────
+# Vanish hides you from players, the tab list, name completion, the server list, /list and join/leave messages.
+# Players with smpcore.vanish.see still see vanished staff.
+staff:
+  vanish:
+    enabled: true
+  freeze:
+    enabled: true
+    bar: "You are frozen. Don't log out."
+    subtitle: "A staff member is checking you. Don't log out."
+    message: "Don't log out or you may be banned."
+    allowed-commands: [msg, reply, r, w]
+    quit-command: ""             # run when a frozen player logs out, e.g. "tempban ban <player> 7d Left while frozen"
+  invsee:
+    enabled: true
+
+# Vanilla item / effect icons in the Potion and Enchant limiter dialogs (built-in sprites, no resource pack;
+# needs Paper 1.21.9+, skipped automatically on older servers).
+dialog-icons: true
+
+# ── Potion limiter ────────────────────────────────────────────
+# effects: -1 = unlimited, 0 = banned, n = max level allowed (1 = level I)
+
+potion-limiter:
+  enabled: true
+  block-brewing: true            # stands refuse to brew banned potions
+  block-use: true                # can't drink / splash / lingering / tipped arrows
+  allow-command-effects: true    # /effect give and plugins can still apply banned effects
+  message: "That potion effect is <#FF5555>limited</#FF5555> on this server."
+  effects:
+    strength: 1
+    speed: 2
+
+# ── Enchantment limiter ───────────────────────────────────────
+# limits: -1 = unlimited, 0 = banned, n = max level. item-limits override by item (wildcards ok).
+enchant-limiter:
+  enabled: true
+  limits:
+    protection: 3
+  item-limits: {}
+  #  item-limits:
+  #    "*_SWORD": { sharpness: 4 }
+  message: "That enchantment is <#FF5555>over the limit</#FF5555> on this server."
+  clean-existing: true            # also lower / remove enchantments on items that already exist: chests, /enchant, loot, inventories
+  clean-message: "<#9babc7>Enchantments <#FF5555>over the limit</#FF5555> <#9babc7>were lowered."
+
+# ── Dimension ban ─────────────────────────────────────────────
+dimension-ban:
+  nether: false
+  end: false
+  block-teleports: true
+  message: "<#FFAA33><dimension></#FFAA33> is currently <#FF5555>closed</#FF5555>."
+
+# ── Death ban ─────────────────────────────────────────────────
+death-ban:
+  enabled: false
+  duration: "1h"
+  pvp-only: false
+  spectator: false                # true = spectator mode for "duration" instead of a ban
+  message: "You died. Come back when your ban ends."
+
+# ── TempBan ───────────────────────────────────────────────────
+tempban:
+  default-reason: "No reason given"
+  broadcast: true
+  broadcast-message: "<#FF5555><player></#FF5555> <#9babc7>was banned for</#9babc7> <#FFAA33><duration></#FFAA33> <#9babc7>(<reason>)"
+  # Where banned players can appeal (shown on the ban screen, e.g. your Discord invite).
+  appeal: "discord.gg/yourserver"
+  # Ban animation: a giant mace slams the player (red shockwave), then they are kicked with the ban screen.
+  animation:
+    enabled: true
+    height: 12                  # blocks above the player where the mace appears
+    scale: 5                    # size of the mace
+    lead: 5                     # blocks in front of the player the mace starts from (so they see its face)
+    windup-ticks: 14
+    kick-delay-ticks: 30        # wait after the slam before the kick screen
+    ground-radius: 6            # ground blocks within this many blocks jump when the mace lands (0 = off)
+    sound-radius: 24            # only players this close hear the animation sounds
+    fall-speed: 1.5             # top speed of the falling mace, blocks per tick (lower = slower, old value was 3.2)
+    fall-accel: 0.14            # how fast it speeds up (old value was 0.45)
+  # Kick / login screen. Placeholders: <reason> <remaining> <expires> <duration> <staff> <appeal>
+  # <remaining> is calculated when the player joins or is kicked, so it is always the time left.
+  screen:
+    - "<bold><#FF5555>ʏᴏᴜ ᴀʀᴇ ʙᴀɴɴᴇᴅ</#FF5555></bold>"
+    - ""
+    - "<gradient:#9babc7:#6981ab>Reason</gradient> <#FF5555><reason>"
+    - "<gradient:#9babc7:#6981ab>Time left</gradient> <#FFAA33><remaining>"
+    - "<gradient:#9babc7:#6981ab>Duration</gradient> <#FFE45C><duration>"
+    - "<gradient:#9babc7:#6981ab>Expires</gradient> <#55B8FF><expires>"
+    - "<gradient:#9babc7:#6981ab>Banned by</gradient> <#cdd5e3><staff>"
+    - ""
+    - "<gradient:#cdd5e3:#9babc7>Appeal at</gradient> <#55FF7F><appeal>"
+  durations: ["1h", "6h", "12h", "1d", "3d", "7d", "14d", "30d", "perm"]
+  # Button name -> full custom message shown to the player. /tempban ban <p> <time> <preset-name> works too.
+  presets:
+    Cheating: "Unfair advantage (hacked client or exploit)."
+    Griefing: "Destroying or stealing other players' builds."
+    Spam: "Spamming chat or advertising."
+    Toxicity: "Harassment, hate speech or toxic behaviour."
+    Exploiting: "Abusing a bug or duplication glitch."
+    Ban evading: "Joining on an alt to dodge a ban."
+
+# ── Chat moderation ───────────────────────────────────────────
+chat:
+  enabled: true
+  # Troubleshooting for "Chat validation error": true = SMPCore only blocks messages (cooldown, duplicates, links,
+  # words) and never rewrites or re-renders them, so vanilla chat handles the line. Try this first.
+  safe-mode: false
+  format:
+    enabled: true
+    # <phead> = player head (1.21.9+), <player> = name (with team colour, prefix, suffix), <message> = text
+    # <teamtag> = what other plugins put in front of the name (Teams tag, LuckPerms prefix, ...) <chatsuffix> = after the name.
+    # This is picked up automatically from every chat / team plugin, like vanilla, nothing to set up.
+    # also: <prefix> <suffix> <team> (scoreboard team) and any PlaceholderAPI %placeholder%, e.g. %luckperms_prefix%
+    text: "<phead><teamtag><gray><player><chatsuffix> : <white><message>"
+  cooldown: { enabled: true, seconds: 2.0 }
+  duplicate: { enabled: true }
+  caps: { enabled: true, min-length: 8, max-percent: 70 }
+  links: { enabled: false }
+  blocked-words: { enabled: true, action: CENSOR, words: [] }   # action: CANCEL or CENSOR
+  mentions: { enabled: true, window-seconds: 60 }
+  private-messages: { enabled: true }
+  join-leave: { enabled: true, old-style: false }   # false = [+] / [-]   true = the old arrows → / ←  (toggle in /smp, Chat)
+  # Player head next to names. Needs a Minecraft 1.21.9+ server AND client (older clients just see no head).
+  heads: { enabled: true, deaths: true, in-chat: true }   # in-chat: false = no head in normal chat lines (join / leave / deaths keep it)
+  # Shows the tag of the "Teams" plugin in chat. It follows Teams' own display.chat settings (show tag / name, small caps, owner crown).
+  team-tag: { enabled: true, owner-rank-text: "Owner" }
+  death-messages: { enabled: true, combat-window-seconds: 10, kill-icon: "⚔" }
+  hide-advancements: true
+  messages:
+    cooldown: "<#9babc7>Slow down <#FFAA33><time>s</#FFAA33> left."
+    duplicate: "<#9babc7>You already sent that. <#55B8FF>Say something new."
+    blocked-word: "<#FF5555>Watch your language."
+    links: "<#FF5555>Links are not allowed in chat."
+    pm-usage: "<#9babc7>Usage <#55B8FF>/msg <player> <message>"
+    pm-offline: "<#FF5555>That player isn't online."
+    pm-nobody: "<#9babc7>Nobody to reply to."
+    pm-sent: "<#850120>[MSG] <#cdd5e3>you <#9babc7>→ <#55B8FF><target><#9babc7>: <#cdd5e3><message>"
+    pm-received: "<#850120>[MSG] <#55B8FF><sender> <#9babc7>→ <#cdd5e3>you<#9babc7>: <#cdd5e3><message>"
+    join: "<#55FF7F>→ <phead><white><player></white> joined"
+    leave: "<#FF5555>← <phead><white><player></white> left"
+    join-bracket: "<#55FF7F>[+] <phead><white><player></white> joined"
+    leave-bracket: "<#FF5555>[-] <phead><white><player></white> left"
+  sounds:
+    mention:         { sound: "block.note_block.chime", volume: 1.0, pitch: 1.6 }
+    private-message: { sound: "block.note_block.bell",  volume: 1.0, pitch: 1.4 }
+    pm-sent:         { sound: "block.note_block.bell",  volume: 0.4, pitch: 1.9 }
+    blocked:         { sound: "block.vault.insert_item_fail", volume: 1.0, pitch: 1.0 }
+
+# ── Anti water fight ──────────────────────────────────────────
+# In combat and in water longer than <seconds>: Wither + a warning. A bucket use (water MLG, escape) gives a grace
+# period, and players in boats are ignored. Bypass permission: smpcore.bypass.waterfight
+anti-water-fight:
+  enabled: true
+  seconds: 5
+  bucket-grace-seconds: 15
+  wither-level: 2               # 1 = Wither I, 2 = Wither II
+  wither-seconds: 4
+  message: "<#FF5555>Water fighting is banned.</#FF5555> <#9babc7>Get out of the water."
+
+# ── Announcements ─────────────────────────────────────────────
+# /announce <message>  animated title + message under it + chat line + title sounds
+# /broadcast <message> chat line only (no title), with its own sound
+# A subtitle is one line in Minecraft, so a long message is word-wrapped (wrap-chars) and the lines
+# are shown one after another under the title, page-seconds each. The full text is always in chat.
+announce:
+  enabled: true
+  title: "ᴀɴɴᴏᴜɴᴄᴇᴍᴇɴᴛ"
+  # colour preset: in /smp -> Administrator -> Announcements press Q (next) or Ctrl+Q (previous) over the bell.
+  # gradient = title and chat label (first to last letter), text = message under the title and in chat.
+  # Add your own below, any name.
+  preset: ice
+  presets:
+    ice:     { gradient: ["#00EEFF", "#D5FBFF", "#D5FBFF"], text: "#D5FBFF" }
+    gold:    { gradient: ["#FFB300", "#FFF1B8", "#FFF1B8"], text: "#FFF1B8" }
+    crimson: { gradient: ["#FF2A4D", "#FFC9D2", "#FFC9D2"], text: "#FFC9D2" }
+    emerald: { gradient: ["#00E676", "#CCFFE3", "#CCFFE3"], text: "#CCFFE3" }
+    violet:  { gradient: ["#A855FF", "#EBD6FF", "#EBD6FF"], text: "#EBD6FF" }
+    sunset:  { gradient: ["#FF5E62", "#FF9966", "#FFF0C2"], text: "#FFF0C2" }
+    royal:   { gradient: ["#3B6BFF", "#C4D4FF", "#C4D4FF"], text: "#C4D4FF" }
+  glint: { enabled: true, period-ticks: 50, width: 0.22 }   # white shine sweeping over the title
+  wrap-chars: 32
+  page-seconds: 4.0
+  chat-format: "<label> <#9babc7>→ <message>"          # <label> = title gradient, <message> = text colour
+  broadcast-format: "<label> <#9babc7>→ <message>"
+  # played one after another when /announce runs; delay is in ticks (20 = 1 second). Add as many as you like.
+  title-sounds:
+    - { sound: "block.beacon.activate",   volume: 1.0, pitch: 1.4, delay: 0 }
+    - { sound: "block.note_block.chime",  volume: 1.0, pitch: 1.6, delay: 6 }
+    - { sound: "entity.player.levelup",   volume: 0.7, pitch: 1.3, delay: 12 }
+  # played by /broadcast (chat only)
+  broadcast-sound: { sound: "block.note_block.pling", volume: 1.0, pitch: 1.5 }
+
+# ── Xaero's Minimap / World Map ───────────────────────────────
+# Replaces XaeroForceDisabler (remove that plugin). Toggle both in /smp -> Xaero Minimap.
+#   fair-mode: Xaero "fair play" (radar, cave mode etc. off)    disable: minimap and world map off
+# Priority: disable > fair-mode. Per-world overrides beat the global values, for example:
+#   worlds:
+#     world_nether: { fair-mode: true }
+xaero:
+  enabled: true
+  fair-mode: false
+  disable: false
+  worlds: {}
+
+# ── Dragon health (vanilla 200, max 1024) ─────────────────────
+dragon-health:
+  enabled: false
+  health: 600.0
+
+# ── Punishments (/punish) ─────────────────────────────────────
+# Warning count -> temp-ban length. Uses the TempBan presets and durations above.
+punish:
+  escalation:
+    3: "1h"
+    5: "1d"
+    7: "perm"
+
+# ── Tweaks (switch them in /smp -> Gameplay Tweaks / Protection and Rules) ──
+tweaks:
+  one-player-sleep: false
+  hide-locator-bar: false        # true = locator bar off in EVERY world (overrides the lines below)
+  # Locator bar per dimension (sets the vanilla "locator_bar" gamerule of each world). /smp -> World -> Locator Bar
+  locator-bar:
+    overworld: true
+    nether: false
+    end: true
+    # worlds:               # optional per-world override by world name, wins over the dimension
+    #   world_resource: false
+  totem-keep-effects: false
+  anvil-no-limit: false
+  armor-stand-arms: false
+  immortal-death-drops: false
+  kill-sound: false
+  kill-sound-key: "entity.player.levelup"
+  no-falling-blocks: false
+  no-fire-spread: false
+  no-explosion-grief: false
+  naked-protection: false
+  afk-protection: false
+  afk-seconds: 120
+  pvp-off: false
+  ban-tipped-arrows: false
+  disable-vaults: false
+  block-placing: false
+  block-breaking: false
+  maintenance: false
+  mob-disabler: false
+  mob-disabler-types: []          # e.g. [PHANTOM, CREEPER]
+  ban-crystal-pvp: false
+  ban-bed-bombing: false
+  ban-pearl: false                # pearls can't be thrown, but players can still carry them
+  evoker-totem-drop: true         # false = evokers no longer drop a totem of undying
+  ban-minecart: false
+  ban-villager-killing: false
+  disable-phantoms: false
+  no-mob-spawning: false
+  no-mob-griefing: false
+  book-limit: false
+  max-book-pages: 50
+  max-page-length: 256
+  ban-spawner-mining: false
+  player-head-drop: false
+  head-chance: 1.0
+  ban-explosives: false
+  ban-draining: false
+  void-protection: false
+  cobweb-decay: false
+  cobweb-seconds: 10
+  xp-clumps: false
+  apple-drops: false
+  apple-chance: 0.005
+  heavy-core-drop: false
+  heavy-core-chance: 0.02
+
+# ── Mod Blocker ───────────────────────────────────────────────
+# Blocks client mods by their real identifier (the plugin-channel namespace the mod registers, e.g. "wurst:init" -> wurst),
+# so renaming the jar or the mod does nothing. Add and remove entries in /smp > Mod Blocker (dialogs).
+# Entries match case-insensitively and ignore - _ and spaces: "meteor-client" = "Meteor Client". "namespace:channel" blocks one channel.
+# Players with smpcore.modblocker.bypass are never checked. Placeholders: <player> <mods> <appeal>
+mod-blocker:
+  enabled: true
+  check-delay-ticks: 10        # second check after join (channels are not registered instantly)
+  check-brand: true            # also compare the client brand ("fabric", "forge", "wurst" ...)
+  notify-staff: true           # tell online admins when someone is turned away
+  # Freecam plugin channels / client brands (from CheatClientDetector). Players with Replay Mod or Flashback are not affected.
+  blocked: [freecam, freecammc, fcam, zergatul]
+  # Mods that are never blocked, by probe name or channel namespace (ignores case and - _ spaces). Replay Mod and Flashback
+  # are recording tools, not freecams, so they stay allowed.
+  allowed-mods: [Replay Mod, replaymod, Flashback]
+  # Keybinding probes (needs the PacketEvents plugin, same method as FreecamGuard): finds mods that never announce themselves
+  # (Freecam, Freelook, X-ray ...). A fake sign is sent with packets only, nothing is placed in the world. A client with the mod
+  # answers with the translated key name, a vanilla client with a "~". The answer is read from the packet and the player is
+  # kicked the same tick, with a screen that names the mod. Add your own in /smp -> Mod Blocker -> Keybinding probes,
+  # or /smp modprobe add <key> | <mod name>. Keys with spaces (FriendGuard) must be typed exactly as in Options > Controls.
+  # To find a mod's keys: open its jar like a zip, look in assets/<modid>/lang/en_us.json for entries that start with "key.".
+  probes:
+    enabled: true
+    scan-on-join: true
+    join-delay-ticks: 20         # wait after join before the scan (the client must have finished loading the world)
+    auto-close-ticks: 2          # the fake sign is taken away after this many ticks, the client closes it by itself and answers (invisible).
+                                 # 0 = the sign stays open until the player closes it, like FreecamGuard
+    auto-close-wait-ticks: 20    # no answer after the auto close: show the sign for real once, the player closes it
+    visible-message: "<gray>Close the verification sign to continue."   # sent when that happens (empty = nothing)
+    answer-timeout-ticks: 300    # how long the visible sign is waited for (300 = 15 s)
+    keybind-form: true           # probe every key as a language entry AND as a keybinding, so mods like FriendGuard (plain text key names) are caught too
+    skip-bedrock: true           # Geyser / Floodgate players have no sign editor
+    kick: true                   # false = only tell staff and record the attempt
+    kick-no-answer: false        # true = kick a client that never answers even the visible sign (FreecamGuard "strict mode").
+                                 # Off by default so lag, Bedrock proxies or odd launchers can't kick a clean player.
+    alert-no-response: true      # tell staff when a client never answers
+    no-answer-retries: 0         # scan again this many times before treating silence as a block
+    list:
+      - { key: "key.wurst.zoom", mod: "Wurst", enabled: true }
+      - { key: "key.wurst.sprint", mod: "Wurst", enabled: true }
+      - { key: "key.wurst.sneak", mod: "Wurst", enabled: true }
+      - { key: "key.wurst.gui", mod: "Wurst", enabled: true }
+      - { key: "key.wurst.rightclick", mod: "Wurst", enabled: true }
+      - { key: "key.meteor-client.open-gui", mod: "Meteor Client", enabled: true }
+      - { key: "key.meteor-client.toggle-module", mod: "Meteor Client", enabled: true }
+      - { key: "key.meteor-client.return-to-setup", mod: "Meteor Client", enabled: true }
+      # Freecam (MinecraftFreecam), Zergatul Freecam, Freecam Fork (fcam) and other free camera mods. 
+      # Freecam 1.5.1 (hashalite / MinecraftFreecam): keys read from the real jar (assets/freecam/lang/en_us.json)
+      - { key: "key.freecam.toggle", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.controlPlayer.toggle", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.outlinePlayer.toggle", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.config.open", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod.reset", mod: "Freecam", enabled: true }
+      - { key: "key.category.freecam.controls", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod.1", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod.2", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod.3", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod.4", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod.5", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod.6", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod.7", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod.8", mod: "Freecam", enabled: true }
+      - { key: "key.freecam.tripod.9", mod: "Freecam", enabled: true }
+      - { key: "freecam.config.gui.title", mod: "Freecam", enabled: true }
+      - { key: "freecam.msg.enabled", mod: "Freecam", enabled: true }
+      - { key: "freecam.config.movement.label", mod: "Freecam", enabled: true }
+      - { key: "freecam.config.visual.label", mod: "Freecam", enabled: true }
+      - { key: "key.fcam.toggle", mod: "Freecam Fork", enabled: true }
+      - { key: "key.camerautils.zoom", mod: "Camera Utils (freecam / freelook)", enabled: true }
+      # Tweakeroo contains a freecam, but it is a big utility mod, so this probe is OFF. Switch it on in /smp -> Mod Blocker -> Probes.
+      - { key: "key.categories.tweakeroo", mod: "Tweakeroo (freecam)", enabled: false }
+      - { key: "key.zergatul.freecam.toggle", mod: "Zergatul Freecam", enabled: true }
+      - { key: "key.zergatul.freecam.activate", mod: "Zergatul Freecam", enabled: true }
+      - { key: "key.free_cam.toggle", mod: "Free Cam", enabled: true }
+      - { key: "key.freecam_toggle", mod: "Free Cam", enabled: true }
+      - { key: "key.baritone.pathToggle", mod: "Baritone", enabled: true }
+      - { key: "key.baritone.proc", mod: "Baritone", enabled: true }
+      - { key: "key.baritone.selectCancel", mod: "Baritone", enabled: true }
+      - { key: "key.seedcrackerx.open_menu", mod: "SeedCrackerX", enabled: true }
+      - { key: "key.seedcrackerx.gui", mod: "SeedCrackerX", enabled: true }
+      - { key: "key.seedcrackerx.data_dump", mod: "SeedCrackerX", enabled: true }
+      - { key: "key.seedcracker.open_menu", mod: "SeedCracker", enabled: true }
+      - { key: "key.seedcracker.data_storage", mod: "SeedCracker", enabled: true }
+      - { key: "key.seedcracker.reset", mod: "SeedCracker", enabled: true }
+      - { key: "key.liquidbounce.open_gui", mod: "LiquidBounce", enabled: true }
+      - { key: "key.liquidbounce.clickgui", mod: "LiquidBounce", enabled: true }
+      - { key: "key.liquidbounce.hide_client", mod: "LiquidBounce", enabled: true }
+      - { key: "key.xray.toggle", mod: "XRay Mod", enabled: true }
+      - { key: "key.xray.texture", mod: "XRay Mod", enabled: true }
+      - { key: "key.desc.mace_attack_assistance", mod: "Mace Attack Assistance", enabled: true }
+      - { key: "key.crystalcore.toggle", mod: "CrystalCore", enabled: true }
+      - { key: "key.chestesp.toggle", mod: "ChestESP", enabled: true }
+      - { key: "Add/Remove Players to Protected List", mod: "FriendGuard", enabled: true }
+      - { key: "Clear Protected List", mod: "FriendGuard", enabled: true }
+      - { key: "key.playeresp.toggle_hitbox", mod: "PlayerESP", enabled: true }
+      - { key: "key.playeresp.open_config", mod: "PlayerESP", enabled: true }
+  # Kick screen for a blocked mod (FreecamGuard style). Placeholders: <mods> (every blocked mod, e.g. "Freecam, Wurst") <player> <appeal>
+  screen:
+    - "<bold><#FF5555>✖ Disallowed Mod Detected</#FF5555></bold>"
+    - " "
+    - "<gray>You are using <bold><#FF5555><mods></#FF5555></bold><gray>."
+    - "<gray>This is <#FF5555>not allowed</#FF5555><gray> on this server."
+    - "<gray>Remove it and rejoin to play."
+  # Kick screen when kick-no-answer is on and the client never answered the sign
+  screen-no-response:
+    - "<bold><#FF5555>✖ Anti-Cheat Check Failed</#FF5555></bold>"
+    - " "
+    - "<gray>You did not close the verification sign."
+    - "<gray>Please <bold><white>rejoin</white></bold><gray> and <white>close the sign</white><gray> that pops up."
+    - "<gray>Do not ignore it — it is required to play here."
+
+# ── Server restart ────────────────────────────────────────────
+# /restart <time> (5m, 90s, 1h30m), /restart cancel, /restart status. Needs smpcore.restart.
+restart:
+  # spigot = Spigot's restart (uses the restart script in spigot.yml, stops the server if there is none)
+  # stop   = plain stop, let your panel / start script bring it back
+  method: spigot
+  stop-delay-ticks: 20         # wait after the kick screens before restarting
+  bossbar: true
+  # Every way of stopping the server (/restart now, console "stop", /stop, panel stop button) first kicks everyone
+  # with the screen below, so nobody sees "Server closed" and nobody is cut off mid-save.
+  graceful-stop: true
+  kick-on-shutdown: true
+  sound:                       # played at 5, 4, 3, 2, 1 (nothing earlier)
+    sound: "block.note_block.pling"
+    volume: 1.0
+    pitch: 1.0
+    last-pitch: 2.0            # the final second
+  warn-message: "<#FFAA33><bold>[ᴡᴀʀɴɪɴɢ]</bold></#FFAA33> <#9babc7>Restarting in <#FFE45C><time></#FFE45C>"
+  cancel-message: "<#55FF7F><bold>[ɪɴꜰᴏ]</bold></#55FF7F> <#9babc7>The restart was <#55FF7F>cancelled</#55FF7F>."
+  # Shown to everyone when the countdown ends (and to anyone who tries to join while the server restarts).
+  screen:
+    - "<bold><#FFAA55>ꜱᴇʀᴠᴇʀ ʀᴇꜱᴛᴀʀᴛɪɴɢ</#FFAA55></bold>"
+    - ""
+    - "<bold><#FFD59A>ʙᴀᴄᴋ ɪɴ ᴀ ᴍɪɴᴜᴛᴇ – ꜱᴇᴇ ʏᴏᴜ ꜱᴏᴏɴ!</#FFD59A></bold>"

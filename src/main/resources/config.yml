@@ -35,7 +35,7 @@ cooldowns:
     firework_rocket:        { enabled: false, seconds: 5.0 }
     trident:                { enabled: false, seconds: 10.0 }
     string:                 { enabled: false, seconds: 30.0 }   # /string cooldown, see the String section below
-  message: "<#FFAA33><item></#FFAA33> <#9babc7>ready in</#9babc7> <#FFE45C><time>s"
+  message: "<#FF7659><item></#FF7659> <#9babc7>ready in</#9babc7> <#FFFB43><time>s"
   sound: "entity.villager.no"
 
 # ── String (Cooldowns menu: Q switches a row on / off) ────────
@@ -46,10 +46,10 @@ string:
   sound-success: { sound: entity.item.pickup, volume: 1.0, pitch: 1.2 }
   sound-fail: { sound: entity.villager.no, volume: 1.0, pitch: 1.0 }
   messages:
-    filled: "<#9babc7>Filled your inventory with <#FFE45C><amount> string</#FFE45C><#9babc7>."
-    no-space: "<#FF5555>No space in your inventory.</#FF5555> <#9babc7>Free a slot first."
-    wait: "<#9babc7>Wait <#FFE45C><time>s</#FFE45C> <#9babc7>before using /string again."
-    disabled: "<#FF5555>/string is disabled.</#FF5555>"
+    filled: "<#9babc7>Filled your inventory with <#FFFB43><amount> string</#FFFB43><#9babc7>."
+    no-space: "<#FF461F>No space in your inventory.</#FF461F> <#9babc7>Free a slot first."
+    wait: "<#9babc7>Wait <#FFFB43><time>s</#FFFB43> <#9babc7>before using /string again."
+    disabled: "<#FF461F>/string is disabled.</#FF461F>"
 
 # ── Item ban (also used by the Spear Ban menu)
 # whitelist: custom weapons that stay allowed even when their base item is banned. Add them in /smp -> Spear Ban ->
@@ -64,14 +64,14 @@ item-ban:
   banned: []                      # whole item types
   exact: []                       # exact items (enchanted books, potions, named items), managed in the menu
   whitelist: []                   # custom weapons allowed even if their base item is banned (managed in the menu)
-  message: "That item is <#FF5555>banned</#FF5555> on this server."
+  message: "That item is <#FF461F>banned</#FF461F> on this server."
 
 # ── Item limit (/smp -> Item Limit) ───────────────────────────
 # A player can carry only N of an item, the rest is dropped from the inventory. Bypass: smpcore.bypass.itemlimit
 item-limit:
   enabled: false
   default-limit: 2                # limit given to newly added items
-  message: "<#9babc7>You can only carry <#FFE45C><limit> <#FF5555><item></#FF5555><#9babc7>."
+  message: "<#9babc7>You can only carry <#FFFB43><limit> <#FF461F><item></#FF461F><#9babc7>."
   rules: []                       # managed in the menu (exact items are saved with their enchantments, potion type ...)
 
 # ── Anti Health Indicator (needs ProtocolLib) ─────────────────
@@ -90,13 +90,20 @@ anti-health:
   enchantseed: true               # the enchanting table seed
   absorption-index: 0             # 0 = automatic (15 up to 1.21.8, 17 on 1.21.9+); set it if your server differs
 
+# ── Mace ban ──────────────────────────────────────────────────
+# Blocks crafting the mace (heavy core + breeze rod) at crafting tables and Crafters. Maces players already have are not
+# touched. Switch in /smp -> PVP -> Mace Ban. Bypass: smpcore.bypass.itemban
+mace-ban:
+  enabled: true
+  message: "The <#FF461F>Mace</#FF461F> can't be crafted on this server."
+
 # ── Netherite ban (Netherite menu) ────────────────────────────
 # Only armour and tools (and the spear). A banned piece can't be upgraded at the Smithing Table.
 # Players can still hold, wear and use netherite they already have. Bypass: smpcore.bypass.itemban
 netherite-ban:
   enabled: true
   items: []          # e.g. [NETHERITE_HELMET, NETHERITE_SWORD]
-  message: "That netherite upgrade is <#FF5555>banned</#FF5555> on this server."
+  message: "That netherite upgrade is <#FF461F>banned</#FF461F> on this server."
 
 # ── Insta Restock (switch in /smp -> Util) ────────────────────
 # Villagers and wandering traders restock the moment a trade screen opens or a trade is made.
@@ -143,27 +150,27 @@ combat:
   titles: true                   # show the big title text for tagged / ended
   messages:
     bar: "<#850120>🕛 ᴄᴏᴍʙᴀᴛ : <time>"
-    tagged: "<#9babc7>You are in <#850120>combat</#850120>. <#FF5555>Don't log out.</#FF5555>"
-    ended: "<#9babc7>You are <#55FF7F>out of combat</#55FF7F>. <#9babc7>You can use commands again."
-    rejoin-quit: "<#FF5555><player> <#9babc7>disconnected in <#850120>combat</#850120>. They have <#FFE45C><time>s</#FFE45C> to rejoin"
-    rejoin-expired: "<#FF5555><player> <#9babc7>did not rejoin in time <#850120>(combat logout)"
-    rejoin-ok: "<#9babc7>Welcome back! You rejoined in time, <#55FF7F>no penalty</#55FF7F>. <#850120>Combat</#850120> <#9babc7>resumes for <#FFE45C><time>s"
-    rejoin-ok-title: "<#55FF7F><bold>ʏᴏᴜ ʀᴇᴊᴏɪɴᴇᴅ ɪɴ ᴛɪᴍᴇ"
+    tagged: "<#9babc7>You are in <#850120>combat</#850120>. <#FF461F>Don't log out.</#FF461F>"
+    ended: "<#9babc7>You are <#5AFB5E>out of combat</#5AFB5E>. <#9babc7>You can use commands again."
+    rejoin-quit: "<#FF461F><player> <#9babc7>disconnected in <#850120>combat</#850120>. They have <#FFFB43><time>s</#FFFB43> to rejoin"
+    rejoin-expired: "<#FF461F><player> <#9babc7>did not rejoin in time <#850120>(combat logout)"
+    rejoin-ok: "<#9babc7>Welcome back! You rejoined in time, <#5AFB5E>no penalty</#5AFB5E>. <#850120>Combat</#850120> <#9babc7>resumes for <#FFFB43><time>s"
+    rejoin-ok-title: "<#5AFB5E><bold>ʏᴏᴜ ʀᴇᴊᴏɪɴᴇᴅ ɪɴ ᴛɪᴍᴇ"
     rejoin-ok-subtitle: "<#9babc7>No penalty"
-    rejoin-late: "<#9babc7>You did not rejoin in time after disconnecting in <#850120>combat</#850120> <#9babc7>and were <#FF5555>killed</#FF5555>."
-    rejoin-late-title: "<#FF5555><bold>ᴄᴏᴍʙᴀᴛ ʟᴏɢᴏᴜᴛ"
+    rejoin-late: "<#9babc7>You did not rejoin in time after disconnecting in <#850120>combat</#850120> <#9babc7>and were <#FF461F>killed</#FF461F>."
+    rejoin-late-title: "<#FF461F><bold>ᴄᴏᴍʙᴀᴛ ʟᴏɢᴏᴜᴛ"
     rejoin-late-subtitle: "<#9babc7>You did not come back in time"
-    ended-title: "<#55FF7F><bold>ᴏᴜᴛ ᴏꜰ ᴄᴏᴍʙᴀᴛ"
+    ended-title: "<#5AFB5E><bold>ᴏᴜᴛ ᴏꜰ ᴄᴏᴍʙᴀᴛ"
     ended-subtitle: "<#9babc7>You are safe now"
     tagged-title: "<#850120><bold>ɪɴ ᴄᴏᴍʙᴀᴛ"
-    tagged-subtitle: "<#FF5555>Don't log out"
-    safe-enter: "<#55FF7F>You entered a safe zone <#9babc7>· PvP is off here"
-    safe-leave: "<#FF5555>You left the safe zone <#9babc7>· PvP is on"
-    command: "<#FF5555>/<command></#FF5555> <#9babc7>is blocked in combat.</#9babc7> <#FFAA33><time>s</#FFAA33> <#9babc7>left."
-    logout: "<#FF5555><player></#FF5555> <#9babc7>logged out in</#9babc7> <#850120>combat</#850120><#9babc7>."
-    safe-entry: "<#9babc7>The safe zone is <#FF5555>closed</#FF5555> <#9babc7>while you are in combat.</#9babc7> <#FFAA33><time>s</#FFAA33> <#9babc7>left."
-    spawn-blocked: "<#9babc7>You can't teleport while in <#850120>combat</#850120><#9babc7>.</#9babc7> <#FFAA33><time>s</#FFAA33> <#9babc7>left.</#9babc7>"
-    safe-pvp: "<#9babc7>PvP is <#FF5555>off</#FF5555> <#9babc7>in the safe zone."
+    tagged-subtitle: "<#FF461F>Don't log out"
+    safe-enter: "<#5AFB5E>You entered a safe zone <#9babc7>· PvP is off here"
+    safe-leave: "<#FF461F>You left the safe zone <#9babc7>· PvP is on"
+    command: "<#FF461F>/<command></#FF461F> <#9babc7>is blocked in combat.</#9babc7> <#FF7659><time>s</#FF7659> <#9babc7>left."
+    logout: "<#FF461F><player></#FF461F> <#9babc7>logged out in</#9babc7> <#850120>combat</#850120><#9babc7>."
+    safe-entry: "<#9babc7>The safe zone is <#FF461F>closed</#FF461F> <#9babc7>while you are in combat.</#9babc7> <#FF7659><time>s</#FF7659> <#9babc7>left."
+    spawn-blocked: "<#9babc7>You can't teleport while in <#850120>combat</#850120><#9babc7>.</#9babc7> <#FF7659><time>s</#FF7659> <#9babc7>left.</#9babc7>"
+    safe-pvp: "<#9babc7>PvP is <#FF461F>off</#FF461F> <#9babc7>in the safe zone."
 
 # ── Grace (switch in /smp -> PVP -> Grace) ───────────────────
 # Resistance IV + Saturation for 30 minutes and a sidebar clock "[clock] ɢʀᴀᴄᴇ / 30:00".
@@ -273,7 +280,7 @@ potion-limiter:
   block-brewing: true            # stands refuse to brew banned potions
   block-use: true                # can't drink / splash / lingering / tipped arrows
   allow-command-effects: true    # /effect give and plugins can still apply banned effects
-  message: "That potion effect is <#FF5555>limited</#FF5555> on this server."
+  message: "That potion effect is <#FF461F>limited</#FF461F> on this server."
   effects:
     strength: 1
     speed: 2
@@ -287,16 +294,16 @@ enchant-limiter:
   item-limits: {}
   #  item-limits:
   #    "*_SWORD": { sharpness: 4 }
-  message: "That enchantment is <#FF5555>over the limit</#FF5555> on this server."
+  message: "That enchantment is <#FF461F>over the limit</#FF461F> on this server."
   clean-existing: true            # also lower / remove enchantments on items that already exist: chests, /enchant, loot, inventories
-  clean-message: "<#9babc7>Enchantments <#FF5555>over the limit</#FF5555> <#9babc7>were lowered."
+  clean-message: "<#9babc7>Enchantments <#FF461F>over the limit</#FF461F> <#9babc7>were lowered."
 
 # ── Dimension ban ─────────────────────────────────────────────
 dimension-ban:
   nether: false
   end: false
   block-teleports: true
-  message: "<#FFAA33><dimension></#FFAA33> is currently <#FF5555>closed</#FF5555>."
+  message: "<#FF7659><dimension></#FF7659> is currently <#FF461F>closed</#FF461F>."
 
 # ── Death ban ─────────────────────────────────────────────────
 death-ban:
@@ -310,7 +317,7 @@ death-ban:
 tempban:
   default-reason: "No reason given"
   broadcast: true
-  broadcast-message: "<#FF5555><player></#FF5555> <#9babc7>was banned for</#9babc7> <#FFAA33><duration></#FFAA33> <#9babc7>(<reason>)"
+  broadcast-message: "<#FF461F><player></#FF461F> <#9babc7>was banned for</#9babc7> <#FF7659><duration></#FF7659> <#9babc7>(<reason>)"
   # Where banned players can appeal (shown on the ban screen, e.g. your Discord invite).
   appeal: "discord.gg/yourserver"
   # Ban animation: a giant mace slams the player (red shockwave), then they are kicked with the ban screen.
@@ -328,15 +335,15 @@ tempban:
   # Kick / login screen. Placeholders: <reason> <remaining> <expires> <duration> <staff> <appeal>
   # <remaining> is calculated when the player joins or is kicked, so it is always the time left.
   screen:
-    - "<bold><#FF5555>ʏᴏᴜ ᴀʀᴇ ʙᴀɴɴᴇᴅ</#FF5555></bold>"
+    - "<bold><#FF461F>ʏᴏᴜ ᴀʀᴇ ʙᴀɴɴᴇᴅ</#FF461F></bold>"
     - ""
-    - "<gradient:#9babc7:#6981ab>Reason</gradient> <#FF5555><reason>"
-    - "<gradient:#9babc7:#6981ab>Time left</gradient> <#FFAA33><remaining>"
-    - "<gradient:#9babc7:#6981ab>Duration</gradient> <#FFE45C><duration>"
-    - "<gradient:#9babc7:#6981ab>Expires</gradient> <#55B8FF><expires>"
+    - "<gradient:#9babc7:#6981ab>Reason</gradient> <#FF461F><reason>"
+    - "<gradient:#9babc7:#6981ab>Time left</gradient> <#FF7659><remaining>"
+    - "<gradient:#9babc7:#6981ab>Duration</gradient> <#FFFB43><duration>"
+    - "<gradient:#9babc7:#6981ab>Expires</gradient> <#46D4FF><expires>"
     - "<gradient:#9babc7:#6981ab>Banned by</gradient> <#cdd5e3><staff>"
     - ""
-    - "<gradient:#cdd5e3:#9babc7>Appeal at</gradient> <#55FF7F><appeal>"
+    - "<gradient:#cdd5e3:#9babc7>Appeal at</gradient> <#5AFB5E><appeal>"
   durations: ["1h", "6h", "12h", "1d", "3d", "7d", "14d", "30d", "perm"]
   # Button name -> full custom message shown to the player. /tempban ban <p> <time> <preset-name> works too.
   presets:
@@ -375,19 +382,19 @@ chat:
   death-messages: { enabled: true, combat-window-seconds: 10, kill-icon: "⚔" }
   hide-advancements: true
   messages:
-    cooldown: "<#9babc7>Slow down <#FFAA33><time>s</#FFAA33> left."
-    duplicate: "<#9babc7>You already sent that. <#55B8FF>Say something new."
-    blocked-word: "<#FF5555>Watch your language."
-    links: "<#FF5555>Links are not allowed in chat."
-    pm-usage: "<#9babc7>Usage <#55B8FF>/msg <player> <message>"
-    pm-offline: "<#FF5555>That player isn't online."
+    cooldown: "<#9babc7>Slow down <#FF7659><time>s</#FF7659> left."
+    duplicate: "<#9babc7>You already sent that. <#46D4FF>Say something new."
+    blocked-word: "<#FF461F>Watch your language."
+    links: "<#FF461F>Links are not allowed in chat."
+    pm-usage: "<#9babc7>Usage <#46D4FF>/msg <player> <message>"
+    pm-offline: "<#FF461F>That player isn't online."
     pm-nobody: "<#9babc7>Nobody to reply to."
-    pm-sent: "<#850120>[MSG] <#cdd5e3>you <#9babc7>→ <#55B8FF><target><#9babc7>: <#cdd5e3><message>"
-    pm-received: "<#850120>[MSG] <#55B8FF><sender> <#9babc7>→ <#cdd5e3>you<#9babc7>: <#cdd5e3><message>"
-    join: "<#55FF7F>→ <phead><white><player></white> joined"
-    leave: "<#FF5555>← <phead><white><player></white> left"
-    join-bracket: "<#55FF7F>[+] <phead><white><player></white> joined"
-    leave-bracket: "<#FF5555>[-] <phead><white><player></white> left"
+    pm-sent: "<#850120>[MSG] <#cdd5e3>you <#9babc7>→ <#46D4FF><target><#9babc7>: <#cdd5e3><message>"
+    pm-received: "<#850120>[MSG] <#46D4FF><sender> <#9babc7>→ <#cdd5e3>you<#9babc7>: <#cdd5e3><message>"
+    join: "<#5AFB5E>→ <phead><white><player></white> joined"
+    leave: "<#FF461F>← <phead><white><player></white> left"
+    join-bracket: "<#5AFB5E>[+] <phead><white><player></white> joined"
+    leave-bracket: "<#FF461F>[-] <phead><white><player></white> left"
   sounds:
     mention:         { sound: "block.note_block.chime", volume: 1.0, pitch: 1.6 }
     private-message: { sound: "block.note_block.bell",  volume: 1.0, pitch: 1.4 }
@@ -403,7 +410,7 @@ anti-water-fight:
   bucket-grace-seconds: 15
   wither-level: 2               # 1 = Wither I, 2 = Wither II
   wither-seconds: 4
-  message: "<#FF5555>Water fighting is banned.</#FF5555> <#9babc7>Get out of the water."
+  message: "<#FF461F>Water fighting is banned.</#FF461F> <#9babc7>Get out of the water."
 
 # ── Announcements ─────────────────────────────────────────────
 # /announce <message>  animated title + message under it + chat line + title sounds
@@ -531,7 +538,7 @@ mod-blocker:
   check-brand: true            # also compare the client brand ("fabric", "forge", "wurst" ...)
   notify-staff: true           # tell online admins when someone is turned away
   # Freecam plugin channels / client brands (from CheatClientDetector). Players with Replay Mod or Flashback are not affected.
-  blocked: [freecam, freecammc, fcam, zergatul]
+  blocked: [freecam, freecammc, fcam, zergatul, xray, baritone, baritoneui]
   # Mods that are never blocked, by probe name or channel namespace (ignores case and - _ spaces). Replay Mod and Flashback
   # are recording tools, not freecams, so they stay allowed.
   allowed-mods: [Replay Mod, replaymod, Flashback]
@@ -556,6 +563,10 @@ mod-blocker:
     kick-no-answer: false        # true = kick a client that never answers even the visible sign (FreecamGuard "strict mode").
                                  # Off by default so lag, Bedrock proxies or odd launchers can't kick a clean player.
     alert-no-response: true      # tell staff when a client never answers
+    # Older clients (1.19.3 and below, e.g. 1.16 through ViaVersion) don't understand the translation "fallback" the sign check
+    # uses. They are checked with the keybinding form only and are NEVER kicked for not answering the sign.
+    legacy-clients:
+      mode: keybind-only         # keybind-only = check them without translation keys | skip = don't run the sign check on them
     no-answer-retries: 0         # scan again this many times before treating silence as a block
     list:
       - { key: "key.wurst.zoom", mod: "Wurst", enabled: true }
@@ -616,16 +627,24 @@ mod-blocker:
       - { key: "Clear Protected List", mod: "FriendGuard", enabled: true }
       - { key: "key.playeresp.toggle_hitbox", mod: "PlayerESP", enabled: true }
       - { key: "key.playeresp.open_config", mod: "PlayerESP", enabled: true }
+      # Advanced XRay (Fabric) 26.3.0.4: keybindings + language entries read from the real jar (assets/xray/lang/en_us.json)
+      - { key: "xray.config.toggle", mod: "Advanced XRay", enabled: true }
+      - { key: "xray.config.open", mod: "Advanced XRay", enabled: true }
+      - { key: "xray.mod_name", mod: "Advanced XRay", enabled: true }
+      # Baritone UI (control panel for Baritone): assets/baritoneui/lang/en_us.json. Baritone itself has no keybinding or
+      # language entry, so it is caught through this mod; the plain name "baritone" is also in the blocked list above.
+      - { key: "key.baritoneui.open", mod: "Baritone UI", enabled: true }
+      - { key: "key.category.baritoneui.baritoneui", mod: "Baritone UI", enabled: true }
   # Kick screen for a blocked mod (FreecamGuard style). Placeholders: <mods> (every blocked mod, e.g. "Freecam, Wurst") <player> <appeal>
   screen:
-    - "<bold><#FF5555>✖ Disallowed Mod Detected</#FF5555></bold>"
+    - "<bold><#FF461F>✖ Disallowed Mod Detected</#FF461F></bold>"
     - " "
-    - "<gray>You are using <bold><#FF5555><mods></#FF5555></bold><gray>."
-    - "<gray>This is <#FF5555>not allowed</#FF5555><gray> on this server."
+    - "<gray>You are using <bold><#FF461F><mods></#FF461F></bold><gray>."
+    - "<gray>This is <#FF461F>not allowed</#FF461F><gray> on this server."
     - "<gray>Remove it and rejoin to play."
   # Kick screen when kick-no-answer is on and the client never answered the sign
   screen-no-response:
-    - "<bold><#FF5555>✖ Anti-Cheat Check Failed</#FF5555></bold>"
+    - "<bold><#FF461F>✖ Anti-Cheat Check Failed</#FF461F></bold>"
     - " "
     - "<gray>You did not close the verification sign."
     - "<gray>Please <bold><white>rejoin</white></bold><gray> and <white>close the sign</white><gray> that pops up."
@@ -639,6 +658,10 @@ restart:
   method: spigot
   stop-delay-ticks: 20         # wait after the kick screens before restarting
   bossbar: true
+  # Title for the last seconds: "ʀᴇꜱᴛᴀʀᴛɪɴɢ ɪɴ" with the countdown under it ("10 Sec", then 9, 8, 7 ...).
+  title:
+    enabled: true
+    from: 10                   # first second that shows the title
   # Every way of stopping the server (/restart now, console "stop", /stop, panel stop button) first kicks everyone
   # with the screen below, so nobody sees "Server closed" and nobody is cut off mid-save.
   graceful-stop: true
@@ -648,10 +671,10 @@ restart:
     volume: 1.0
     pitch: 1.0
     last-pitch: 2.0            # the final second
-  warn-message: "<#FFAA33><bold>[ᴡᴀʀɴɪɴɢ]</bold></#FFAA33> <#9babc7>Restarting in <#FFE45C><time></#FFE45C>"
-  cancel-message: "<#55FF7F><bold>[ɪɴꜰᴏ]</bold></#55FF7F> <#9babc7>The restart was <#55FF7F>cancelled</#55FF7F>."
+  warn-message: "<#FF7659><bold>[ᴡᴀʀɴɪɴɢ]</bold></#FF7659> <#9babc7>Restarting in <#FFFB43><time></#FFFB43>"
+  cancel-message: "<#5AFB5E><bold>[ɪɴꜰᴏ]</bold></#5AFB5E> <#9babc7>The restart was <#5AFB5E>cancelled</#5AFB5E>."
   # Shown to everyone when the countdown ends (and to anyone who tries to join while the server restarts).
   screen:
-    - "<bold><#FFAA55>ꜱᴇʀᴠᴇʀ ʀᴇꜱᴛᴀʀᴛɪɴɢ</#FFAA55></bold>"
+    - "<bold><#FF7659>ꜱᴇʀᴠᴇʀ ʀᴇꜱᴛᴀʀᴛɪɴɢ</#FF7659></bold>"
     - ""
-    - "<bold><#FFD59A>ʙᴀᴄᴋ ɪɴ ᴀ ᴍɪɴᴜᴛᴇ – ꜱᴇᴇ ʏᴏᴜ ꜱᴏᴏɴ!</#FFD59A></bold>"
+    - "<bold><#FFB5A0>ʙᴀᴄᴋ ɪɴ ᴀ ᴍɪɴᴜᴛᴇ – ꜱᴇᴇ ʏᴏᴜ ꜱᴏᴏɴ!</#FFB5A0></bold>"

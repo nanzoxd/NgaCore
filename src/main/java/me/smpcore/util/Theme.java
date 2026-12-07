@@ -29,11 +29,18 @@ public final class Theme {
 
     public static final String TEXT = SAND;
     public static final String DIM = SOFT;
-    public static final String RED = "#FF5555";
-    public static final String ORANGE = "#FFAA33";
-    public static final String YELLOW = "#FFE45C";
-    public static final String GREEN = "#55FF7F";
-    public static final String BLUE = "#55B8FF";
+    // bright UI accents (action bars, chat, menus)
+    public static final String RED = "#FF461F";
+    public static final String GREEN = "#5AFB5E";
+    public static final String BLUE = "#46D4FF";
+    // important messages: restart titles, warnings, notifications
+    public static final String WARN = "#FF7659";
+    public static final String WARN_SOFT = "#FFB5A0";
+    public static final String ALERT = "#FF4B30";
+    public static final String NOTICE = "#FFFB43";
+    public static final String NOTICE_SOFT = "#FFFC85";
+    public static final String ORANGE = WARN;
+    public static final String YELLOW = NOTICE;
 
     /** MiniMessage -> component, never italic (for item names and lore). */
     public static Component parse(String mm) {

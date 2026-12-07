@@ -49,6 +49,16 @@ public final class KeybindProbeModule implements Listener {
             return lang ? TOKEN : probe.key();
         }
 
+        /**
+         * True when the client's answer shows that it knows this key. A client without the mod shows the fallback token, or,
+         * when it is too old for translation fallbacks (before 1.19.4), the raw key itself. Both mean "no mod". A blank answer
+         * can't be judged. Anything else is a translated name or a bound key, which only exists with the mod.
+         */
+        boolean gives(String got) {
+            if (got == null || got.isEmpty()) return false;
+            return lang ? !got.equals(TOKEN) && !got.equals(probe.key()) : !got.equals(probe.key());
+        }
+
         /** How many characters the client sends back for this segment. */
         int answerLen() {
             return expected().length() + SEP.length();
@@ -79,6 +89,7 @@ public final class KeybindProbeModule implements Listener {
         final AtomicBoolean awaiting = new AtomicBoolean(false);
         int round = 0;
         int attempt = 0;
+        boolean legacy;         // client older than 1.19.4: no translation fallback, checked with keybindings only
         int valid = 0;          // rounds the client answered in the shape we sent
         boolean visible = false; // true once the sign had to be shown for real
         BukkitTask closeTask;
@@ -252,9 +263,12 @@ public final class KeybindProbeModule implements Listener {
         if (packets == null || !p.isOnline() || p.isDead() || pending.containsKey(p.getUniqueId())) return false;
         List<Probe> probes = active();
         if (probes.isEmpty()) return false;
+        boolean legacy = packets.legacyClient(p);
+        if (legacy && "skip".equalsIgnoreCase(plugin.getConfig().getString(PATH + ".legacy-clients.mode", "keybind-only"))) return false;
         Block spot = findSpot(p);
         if (spot == null) return false;
-        Pending pd = new Pending(p, spot, pack(probes), requester);
+        Pending pd = new Pending(p, spot, pack(probes, legacy), requester);
+        pd.legacy = legacy;
         pd.attempt = attempt;
         pending.put(p.getUniqueId(), pd);
         sendRound(pd);
@@ -262,11 +276,14 @@ public final class KeybindProbeModule implements Listener {
     }
 
     /** Puts the probes on up to four lines per sign, a client answer line never longer than the client allows. */
-    private List<List<List<Seg>>> pack(List<Probe> probes) {
+    private List<List<List<Seg>>> pack(List<Probe> probes, boolean legacy) {
         boolean both = plugin.getConfig().getBoolean(PATH + ".keybind-form", true);
         List<Seg> segs = new ArrayList<>();
         for (Probe p : probes) {
-            if (LANG_KEY.matcher(p.key()).matches()) {
+            if (legacy) {
+                // old clients: keybinding form only, a vanilla client answers with the raw key
+                segs.add(new Seg(p, false));
+            } else if (LANG_KEY.matcher(p.key()).matches()) {
                 segs.add(new Seg(p, true));
                 if (both) segs.add(new Seg(p, false));
             } else {
@@ -417,7 +434,7 @@ public final class KeybindProbeModule implements Listener {
             if (parts.length != pl.size()) continue; // answer is not in the shape we sent, can't judge this line
             shaped = true;
             for (int j = 0; j < pl.size(); j++) {
-                if (!parts[j].equals(pl.get(j).expected())) pd.hits.add(pl.get(j).probe().mod());
+                if (pl.get(j).gives(parts[j])) pd.hits.add(pl.get(j).probe().mod());
             }
         }
         return shaped;
@@ -456,6 +473,11 @@ public final class KeybindProbeModule implements Listener {
             return;
         }
         if (!silent) return;
+        if (pd.legacy) {
+            // an old client (1.16 and the like) that doesn't answer is not a cheater: never kicked, no staff alert
+            plugin.getLogger().fine(p.getName() + " (legacy client) did not answer the sign check, ignored.");
+            return;
+        }
         int retries = Math.max(0, plugin.getConfig().getInt(PATH + ".no-answer-retries", 0));
         if (pd.attempt < retries) {
             int next = pd.attempt + 1;

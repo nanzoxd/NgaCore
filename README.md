@@ -143,3 +143,12 @@ The jar is `target/SMPCore-1.3.0.jar`. It is compiled against paper-api 1.21.8 (
   ```
   Use the PacketEvents version that matches the plugin on your server. `ProbePacketHook.java` is deleted.
 - Old servers keep their saved `config.yml`: copy the new `mod-blocker.probes` options and the two `screen` blocks over, or delete those sections and restart to get the new defaults.
+
+## 1.8.0 (drop-in update: replace the jar, nothing else)
+
+- **Mod Blocker:** Advanced XRay (`xray`) and Baritone / Baritone UI (`baritone`, `baritoneui`) are on the blocklist, with keybinding probes taken from the real jars (`xray.config.toggle`, `xray.config.open`, `xray.mod_name`, `key.baritoneui.open`). Existing servers get the entries added once on first start; entries you remove later stay removed (`mod-blocker.list-version`). Baritone itself has no keybinding or language entry, so it is caught by name and through Baritone UI.
+- **Old clients (1.16 and below 1.19.4, e.g. through ViaVersion) are no longer kicked by the sign check.** Those clients don't support translation fallbacks and show the raw key, which used to look like "mod found". The check now treats the raw key as "no mod", checks old clients with keybindings only (`mod-blocker.probes.legacy-clients.mode`: `keybind-only` or `skip`) and never kicks them for not answering.
+- **Colours:** brighter `#46D4FF` / `#FF461F` / `#5AFB5E` for UI, chat and action bars; `#FF7659 #FFB5A0 #FF4B30 #FFFB43 #FFFC85` for restart titles, warnings and notifications (`Theme.WARN`, `WARN_SOFT`, `ALERT`, `NOTICE`, `NOTICE_SOFT`). In an existing config.yml only texts that are still exactly the 1.7.0 default are recoloured (`colour-version`); edited texts are not touched.
+- **Restart countdown:** the last 10 seconds show a bold small-caps title `ʀᴇꜱᴛᴀʀᴛɪɴɢ ɪɴ` with `10 Sec`, `9`, `8` ... `1` under it, and the countdown sound plays for every player from 5 seconds on. `restart.title.enabled` / `restart.title.from`.
+- **`/pvp` now needs `smpcore.pvp`** (default: ops). Before, everyone could use it.
+- Faster Mod Blocker (one check per tick instead of one per registered channel, precompiled matching) and one server-wide countdown sound instead of one per player.

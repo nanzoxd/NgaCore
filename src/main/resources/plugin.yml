@@ -79,6 +79,7 @@ commands:
   pvp:
     description: Toggle your own PvP.
     usage: /pvp
+    permission: smpcore.pvp
   msg:
     description: Send a private message.
     usage: /msg <player> <message>
@@ -132,6 +133,9 @@ permissions:
   smpcore.randomtp.bypass:
     description: Not sent to a random spot on first join.
     default: false
+  smpcore.pvp:
+    description: Use /pvp to toggle your own PvP. Staff only unless you grant it.
+    default: op
   smpcore.string:
     description: Use /string.
     default: true

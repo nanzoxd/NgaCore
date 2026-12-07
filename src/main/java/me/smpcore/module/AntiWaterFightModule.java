@@ -92,7 +92,7 @@ public final class AntiWaterFightModule implements Listener {
             if (w == null || now - w > 8000) {
                 lastWarn.put(id, now);
                 Msg.send(p, plugin.getConfig().getString("anti-water-fight.message",
-                        "<#FF5555>Water fighting is banned.</#FF5555> <#9babc7>Get out of the water."));
+                        "<#FF461F>Water fighting is banned.</#FF461F> <#9babc7>Get out of the water."));
                 Msg.sound(p, "entity.wither.hurt", 0.6f, 1.2f);
             }
         }

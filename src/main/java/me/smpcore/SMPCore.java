@@ -75,6 +75,8 @@ public final class SMPCore extends JavaPlugin {
         migrateJoinColours();
         migrateTeamTag();
         migrateJoinWhite();
+        migrateBlockedMods();
+        migrateBrightColours();
         Msg.init(this);
 
         prompts = new PromptManager(this);
@@ -110,6 +112,7 @@ public final class SMPCore extends JavaPlugin {
         pm.registerEvents(itemBan, this);
         pm.registerEvents(itemLimit, this);
         pm.registerEvents(netherite, this);
+        pm.registerEvents(new me.smpcore.module.MaceBanModule(this), this);
         pm.registerEvents(new InstaRestockModule(this), this);
         staff = new me.smpcore.module.StaffModule(this);
         pm.registerEvents(staff, this);
@@ -250,6 +253,71 @@ public final class SMPCore extends JavaPlugin {
             }
         }
         if (changed) saveConfig();
+    }
+
+    /**
+     * 1.8.0: Advanced XRay and Baritone (UI) join the blocklist. Entries are only ADDED, once: nothing you have is changed, and
+     * an entry you remove later in /smp -> Mod Blocker stays removed.
+     */
+    private void migrateBlockedMods() {
+        var c = getConfig();
+        if (c.getInt("mod-blocker.list-version", 1) >= 2) return;
+        List<String> blocked = new java.util.ArrayList<>(c.getStringList("mod-blocker.blocked"));
+        for (String name : new String[] {"xray", "baritone", "baritoneui"}) {
+            if (blocked.stream().noneMatch(b -> b.equalsIgnoreCase(name))) blocked.add(name);
+        }
+        c.set("mod-blocker.blocked", blocked);
+
+        List<java.util.Map<?, ?>> probes = new java.util.ArrayList<>(c.getMapList("mod-blocker.probes.list"));
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (java.util.Map<?, ?> m : probes) if (m.get("key") != null) have.add(String.valueOf(m.get("key")));
+        String[][] add = {
+                {"xray.config.toggle", "Advanced XRay"}, {"xray.config.open", "Advanced XRay"}, {"xray.mod_name", "Advanced XRay"},
+                {"key.baritoneui.open", "Baritone UI"}, {"key.category.baritoneui.baritoneui", "Baritone UI"}};
+        for (String[] e : add) {
+            if (!have.add(e[0])) continue;
+            java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("key", e[0]);
+            m.put("mod", e[1]);
+            m.put("enabled", true);
+            probes.add(m);
+        }
+        c.set("mod-blocker.probes.list", probes);
+        c.set("mod-blocker.list-version", 2);
+        saveConfig();
+    }
+
+    /**
+     * 1.8.0 brighter colours. config.yml is never overwritten, so a text is only updated when it is still EXACTLY the 1.7.0
+     * default (kept in legacy/config-1.7.0.yml). Anything you edited, even by one character, is left alone.
+     */
+    private void migrateBrightColours() {
+        var c = getConfig();
+        if (c.getInt("colour-version", 1) >= 2) return;
+        var def = c.getDefaults();
+        if (def == null) return;
+        java.io.InputStream in = getResource("legacy/config-1.7.0.yml");
+        if (in == null) return;
+        org.bukkit.configuration.file.YamlConfiguration old;
+        try (java.io.Reader r = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)) {
+            old = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(r);
+        } catch (java.io.IOException | RuntimeException ex) {
+            getLogger().warning("Could not read the old defaults, colours left as they are: " + ex.getMessage());
+            return;
+        }
+        int updated = 0;
+        for (String key : old.getKeys(true)) {
+            Object was = old.get(key);
+            boolean text = was instanceof String || (was instanceof List<?> l && !l.isEmpty() && l.stream().allMatch(String.class::isInstance));
+            if (!text) continue;
+            Object now = def.get(key);
+            if (now == null || now.equals(was) || !was.equals(c.get(key))) continue;
+            c.set(key, now);
+            updated++;
+        }
+        c.set("colour-version", 2);
+        saveConfig();
+        if (updated > 0) getLogger().info("Brighter colours applied to " + updated + " untouched default texts (your edited texts were not changed).");
     }
 
     /** Join / leave texts: the head and the name stay white, only the [+] / [-] and the word are green / red. */

@@ -48,7 +48,7 @@ public final class CommandsMenu extends PagedGui<CommandsMenu.Cmd> {
             new Cmd(Material.BOOK, "/reply <message>", "Reply to your last private message.", null, "chat.private-messages.enabled", "/r"),
             new Cmd(Material.BELL, "/announce <message>", "Animated title, the message under it, a chat line and sounds for everyone.", "smpcore.announce", "announce.enabled", "/ann"),
             new Cmd(Material.NOTE_BLOCK, "/broadcast <message>", "Chat-only message for everyone: no title.", "smpcore.broadcast", "announce.enabled", "/bc, /bcast"),
-            new Cmd(Material.IRON_SWORD, "/pvp", "Toggle your own PvP.", null, null, null),
+            new Cmd(Material.IRON_SWORD, "/pvp", "Toggle your own PvP.", "smpcore.pvp", null, null),
             // staff tools
             new Cmd(Material.ENDER_EYE, "/vanish [player]", "Hide from everyone: tab list, chat completion, /list, server list.", "smpcore.vanish", "staff.vanish.enabled", "/v"),
             new Cmd(Material.SNOWBALL, "/freeze <player>", "Freeze or unfreeze a player in place.", "smpcore.freeze", "staff.freeze.enabled", null),

@@ -13,6 +13,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import me.smpcore.SMPCore;
 import me.smpcore.util.Msg;
 import me.smpcore.util.Theme;
@@ -50,7 +52,10 @@ public final class ModBlockerModule implements Listener {
     private final SMPCore plugin;
     private final File file;
     private final Map<UUID, Attempt> attempts = new LinkedHashMap<>();
-    private final Set<UUID> turnedAway = new HashSet<>();
+    private final Set<UUID> turnedAway = ConcurrentHashMap.newKeySet();
+    /** Channels registered by a player since their last check was queued, so a burst of registrations costs one check. */
+    private final Map<UUID, Set<String>> queuedChannels = new ConcurrentHashMap<>();
+    private static final Pattern NON_ALNUM = Pattern.compile("[^a-z0-9]");
 
     public ModBlockerModule(SMPCore plugin) {
         this.plugin = plugin;
@@ -125,7 +130,7 @@ public final class ModBlockerModule implements Listener {
     }
 
     private static String norm(String s) {
-        return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return s == null ? "" : NON_ALNUM.matcher(s.toLowerCase(Locale.ROOT)).replaceAll("");
     }
 
     /** @return false when it was empty or already blocked */
@@ -211,10 +216,10 @@ public final class ModBlockerModule implements Listener {
         return new ArrayList<>(hits);
     }
 
-    private void check(Player p, String extraChannel) {
+    private void check(Player p, Collection<String> extraChannels) {
         if (!enabled() || !p.isOnline() || p.hasPermission(BYPASS) || turnedAway.contains(p.getUniqueId())) return;
         Set<String> channels = new LinkedHashSet<>(p.getListeningPluginChannels());
-        if (extraChannel != null) channels.add(extraChannel);
+        if (extraChannels != null) channels.addAll(extraChannels);
         String brand = null;
         try {
             brand = p.getClientBrandName();
@@ -310,14 +315,14 @@ public final class ModBlockerModule implements Listener {
 
     /** Same look as FreecamGuard's screen: red heading, then "You are using <mod>". */
     private static final List<String> DEFAULT_SCREEN = List.of(
-            "<bold><#FF5555>\u2716 Disallowed Mod Detected</#FF5555></bold>",
+            "<bold><#FF461F>\u2716 Disallowed Mod Detected</#FF461F></bold>",
             " ",
-            "<gray>You are using <bold><#FF5555><mods></#FF5555></bold><gray>.",
-            "<gray>This is <#FF5555>not allowed</#FF5555><gray> on this server.",
+            "<gray>You are using <bold><#FF461F><mods></#FF461F></bold><gray>.",
+            "<gray>This is <#FF461F>not allowed</#FF461F><gray> on this server.",
             "<gray>Remove it and rejoin to play.");
 
     private static final List<String> DEFAULT_SCREEN_NO_ANSWER = List.of(
-            "<bold><#FF5555>\u2716 Anti-Cheat Check Failed</#FF5555></bold>",
+            "<bold><#FF461F>\u2716 Anti-Cheat Check Failed</#FF461F></bold>",
             " ",
             "<gray>You did not close the verification sign.",
             "<gray>Please <bold><white>rejoin</white></bold><gray> and <white>close the sign</white><gray> that pops up.",
@@ -348,8 +353,19 @@ public final class ModBlockerModule implements Listener {
     @EventHandler
     public void onRegister(PlayerRegisterChannelEvent e) {
         Player p = e.getPlayer();
-        String ch = e.getChannel();
-        Bukkit.getScheduler().runTask(plugin, () -> check(p, ch));
+        UUID id = p.getUniqueId();
+        Set<String> fresh = ConcurrentHashMap.newKeySet();
+        Set<String> set = queuedChannels.putIfAbsent(id, fresh);
+        if (set != null) {
+            // a check is already queued for this tick: just hand it the extra channel
+            set.add(e.getChannel());
+            return;
+        }
+        fresh.add(e.getChannel());
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Set<String> channels = queuedChannels.remove(id);
+            check(p, channels);
+        });
     }
 
     @EventHandler
@@ -363,6 +379,7 @@ public final class ModBlockerModule implements Listener {
     /** Turned-away players leave silently. Runs after the chat module has set its own leave message. */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent e) {
+        queuedChannels.remove(e.getPlayer().getUniqueId());
         if (turnedAway.remove(e.getPlayer().getUniqueId())) e.quitMessage(null);
     }
 }
