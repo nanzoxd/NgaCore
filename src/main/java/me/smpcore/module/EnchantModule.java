@@ -36,6 +36,8 @@ public final class EnchantModule implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::sweepAll, 100L, 100L);
     }
 
+    private final java.util.Set<java.util.UUID> queued = new java.util.HashSet<>();
+
     private boolean clean() {
         return enabled() && plugin.getConfig().getBoolean("enchant-limiter.clean-existing", true);
     }
@@ -47,7 +49,7 @@ public final class EnchantModule implements Listener {
     public boolean sanitize(ItemStack item) {
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) return false;
         boolean changed = false;
-        if (item.getItemMeta() instanceof EnchantmentStorageMeta esm) {
+        if (item.getType() == org.bukkit.Material.ENCHANTED_BOOK && item.getItemMeta() instanceof EnchantmentStorageMeta esm) {
             for (Map.Entry<Enchantment, Integer> en : new ArrayList<>(esm.getStoredEnchants().entrySet())) {
                 int lim = limit(item, en.getKey());
                 if (lim == 0) {
@@ -104,6 +106,7 @@ public final class EnchantModule implements Listener {
     public void onOpen(InventoryOpenEvent e) {
         if (!clean() || e.getPlayer().hasPermission(BYPASS)) return;
         Inventory top = e.getInventory();
+        if (top.getHolder() instanceof me.smpcore.gui.Gui) return;   // menu icons are not real items
         if (top.getHolder() instanceof Player) return;   // a player's own inventory is handled by the sweep
         sanitize(top);
     }
@@ -111,7 +114,9 @@ public final class EnchantModule implements Listener {
     @EventHandler
     public void onClick(InventoryClickEvent e) {
         if (!clean() || !(e.getWhoClicked() instanceof Player p)) return;
+        if (!queued.add(p.getUniqueId())) return;   // many clicks in one tick need one clean-up
         Bukkit.getScheduler().runTask(plugin, () -> {
+            queued.remove(p.getUniqueId());
             if (p.isOnline()) sanitizePlayer(p);
         });
     }

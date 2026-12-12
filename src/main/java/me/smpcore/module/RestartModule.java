@@ -34,6 +34,11 @@ public final class RestartModule implements Listener {
     private int total;
     private int left;
     private volatile boolean restarting;
+
+    /** True once players are being kicked for a restart or stop. */
+    public boolean isRestarting() {
+        return restarting;
+    }
     /** The title is on screen (or was) for this countdown; used to clear it on cancel. */
     private boolean titleShown;
 

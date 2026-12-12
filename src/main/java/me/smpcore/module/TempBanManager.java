@@ -57,7 +57,7 @@ public final class TempBanManager implements Listener {
         active.clear();
         history.clear();
         if (!file.exists()) return;
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration y = me.smpcore.util.DataFile.load(file, plugin.getLogger());
         ConfigurationSection a = y.getConfigurationSection("active");
         if (a != null) {
             for (String k : a.getKeys(false)) {
@@ -104,7 +104,7 @@ public final class TempBanManager implements Listener {
             for (Entry e : history) write(y.createSection("history." + e.uuid() + "." + (i++)), e);
         }
         try {
-            y.save(file);
+            me.smpcore.util.DataFile.save(y, file);
         } catch (IOException ex) {
             plugin.getLogger().warning("Could not save bans.yml: " + ex.getMessage());
         }

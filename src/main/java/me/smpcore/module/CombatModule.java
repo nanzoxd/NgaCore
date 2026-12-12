@@ -304,7 +304,7 @@ public final class CombatModule implements Listener {
         lastWarn.remove(id);
         zoneState.remove(id);
         boolean wasKicked = kicked.remove(id);
-        if (Bukkit.isStopping()) {   // a server restart isn't a combat logout
+        if (Bukkit.isStopping() || (plugin.restart != null && plugin.restart.isRestarting())) {   // a server restart isn't a combat logout
             opponent.remove(id);
             return;
         }
@@ -375,12 +375,13 @@ public final class CombatModule implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onRejoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        Pending pe = pending.remove(p.getUniqueId());
+        Pending pe = pending.get(p.getUniqueId());
         if (pe == null) return;
-        savePending();
         boolean late = pe.expired() || System.currentTimeMillis() > pe.deadline();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline()) return;
+            // removed only now: quitting again before this runs must not erase the penalty
+            if (!p.isOnline() || !pending.remove(p.getUniqueId(), pe)) return;
+            savePending();
             if (late) {
                 Msg.send(p, msg("rejoin-late"));
                 title(p, "rejoin-late");
@@ -399,7 +400,7 @@ public final class CombatModule implements Listener {
 
     private void loadPending() {
         if (!pendingFile.exists()) return;
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(pendingFile);
+        YamlConfiguration y = me.smpcore.util.DataFile.load(pendingFile, plugin.getLogger());
         long now = System.currentTimeMillis();
         for (String k : y.getKeys(false)) {
             try {
@@ -423,7 +424,7 @@ public final class CombatModule implements Listener {
             y.set(id + ".expired", pe.expired());
         });
         try {
-            y.save(pendingFile);
+            me.smpcore.util.DataFile.save(y, pendingFile);
         } catch (IOException ex) {
             plugin.getLogger().warning("Could not save combat-rejoin.yml: " + ex.getMessage());
         }

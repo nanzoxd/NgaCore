@@ -120,17 +120,19 @@ public final class StaffModule implements Listener {
         if (wasFrozen) frozen.add(p.getUniqueId());
         if (wasVanished && vanishEnabled()) {
             e.joinMessage(null);
-            setVanishQuiet(p);
+            setVanish(p, true, false);   // right away: waiting a tick showed the player for a moment
         }
-    }
-
-    private void setVanishQuiet(Player p) {
-        Bukkit.getScheduler().runTask(plugin, () -> setVanish(p, true, false));
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
+        // an /invsee or /endersee left open on an offline player would duplicate whatever is taken from it
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            if (viewer.equals(p)) continue;
+            var top = viewer.getOpenInventory().getTopInventory();
+            if (p.equals(top.getHolder()) || top.equals(p.getEnderChest())) viewer.closeInventory();
+        }
         if (vanished.remove(p.getUniqueId())) {
             e.quitMessage(null);
             p.getPersistentDataContainer().set(vanishKey, PersistentDataType.BYTE, (byte) 1);
@@ -140,7 +142,8 @@ public final class StaffModule implements Listener {
             Component msg = Msg.body(Theme.red(p.getName()) + " logged out " + Theme.red("while frozen") + ".");
             for (Player o : Bukkit.getOnlinePlayers()) if (o.hasPermission("smpcore.freeze")) o.sendMessage(msg);
             String cmd = plugin.getConfig().getString("staff.freeze.quit-command", "");
-            if (cmd != null && !cmd.isBlank()) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd.replace("<player>", p.getName()));
+            boolean serverClosing = Bukkit.isStopping() || (plugin.restart != null && plugin.restart.isRestarting());
+            if (!serverClosing && cmd != null && !cmd.isBlank()) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd.replace("<player>", p.getName()));
         }
     }
 
@@ -223,6 +226,15 @@ public final class StaffModule implements Listener {
         var to = e.getTo();
         // keep turning the head, but not the body
         e.setTo(from.clone().setDirection(to.getDirection()));
+    }
+
+    /** A pearl or chorus fruit used just before the freeze must not carry the player away. */
+    @EventHandler(ignoreCancelled = true)
+    public void onFrozenTeleport(org.bukkit.event.player.PlayerTeleportEvent e) {
+        if (!frozen.contains(e.getPlayer().getUniqueId())) return;
+        var cause = e.getCause();
+        if (cause == org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.ENDER_PEARL
+                || cause == org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.CHORUS_FRUIT) e.setCancelled(true);
     }
 
     @EventHandler

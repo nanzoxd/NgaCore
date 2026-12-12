@@ -36,7 +36,7 @@ public final class MaceBanModule implements Listener {
 
     private void warn(Player p) {
         Msg.bar(p, plugin.getConfig().getString("mace-ban.message",
-                "The <#FF461F>Mace</#FF461F> can't be crafted on this server."));
+                "The <#FF1919>Mace</#FF1919> can't be crafted on this server."));
     }
 
     /** The result disappears from the crafting grid, so nobody can even pick it up. */

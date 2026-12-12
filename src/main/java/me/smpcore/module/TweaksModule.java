@@ -57,8 +57,12 @@ public final class TweaksModule implements Listener, CommandExecutor {
     private final Map<UUID, Long> lastMove = new ConcurrentHashMap<>();
     private final Set<UUID> pvpOff = ConcurrentHashMap.newKeySet();
 
+    /** Cached for BlockPhysicsEvent, refreshed every second. */
+    private boolean noFallingBlocks;
+
     public TweaksModule(SMPCore plugin) {
         this.plugin = plugin;
+        noFallingBlocks = on("no-falling-blocks");
         // locator bar = the vanilla gamerule, set per world (checked every second so a /smp menu change applies right away)
         Bukkit.getScheduler().runTaskTimer(plugin, this::applyLocatorBar, 40L, 20L);
     }
@@ -77,6 +81,7 @@ public final class TweaksModule implements Listener, CommandExecutor {
     }
 
     public void applyLocatorBar() {
+        noFallingBlocks = on("no-falling-blocks");
         for (World w : Bukkit.getWorlds()) {
             boolean want = locatorBarOn(w);
             if (!Boolean.valueOf(want).equals(w.getGameRuleValue(GameRule.LOCATOR_BAR))) {
@@ -100,6 +105,11 @@ public final class TweaksModule implements Listener, CommandExecutor {
         if (!(s instanceof Player p)) return true;
         if (!p.hasPermission("smpcore.pvp")) {
             Msg.send(p, Theme.red("You don't have permission to do that."));
+            return true;
+        }
+        if (plugin.combat != null && plugin.combat.enabled() && plugin.combat.inCombat(p)
+                && !p.hasPermission("smpcore.bypass.combat")) {
+            Msg.send(p, Theme.red("You can't toggle PvP while in combat."));
             return true;
         }
         boolean nowOff = pvpOff.add(p.getUniqueId());
@@ -154,7 +164,7 @@ public final class TweaksModule implements Listener, CommandExecutor {
 
     @EventHandler(ignoreCancelled = true)
     public void onPhysics(BlockPhysicsEvent e) {
-        if (on("no-falling-blocks") && e.getBlock().getType().hasGravity()) e.setCancelled(true);
+        if (noFallingBlocks && e.getBlock().getType().hasGravity()) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -215,7 +225,10 @@ public final class TweaksModule implements Listener, CommandExecutor {
 
     @EventHandler(ignoreCancelled = true)
     public void onDamage(EntityDamageEvent e) {
-        if (on("afk-protection") && e.getEntity() instanceof Player p && afk(p)) e.setCancelled(true);
+        if (!on("afk-protection") || !(e.getEntity() instanceof Player p) || !afk(p)) return;
+        // the void and /kill must still work, otherwise an AFK player falls forever
+        var cause = e.getCause();
+        if (cause != EntityDamageEvent.DamageCause.VOID && cause != EntityDamageEvent.DamageCause.KILL) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
@@ -224,6 +237,7 @@ public final class TweaksModule implements Listener, CommandExecutor {
         Entity d = e.getDamager();
         if (d instanceof Projectile pr && pr.getShooter() instanceof Entity s) d = s;
         if (!(d instanceof Player a) || a.equals(v)) return;
+        lastMove.put(a.getUniqueId(), System.currentTimeMillis());   // someone fighting is not AFK
         if (on("pvp-off") || pvpOff.contains(a.getUniqueId()) || pvpOff.contains(v.getUniqueId())) {
             e.setCancelled(true);
             Msg.bar(a, "pvp is " + Theme.red("disabled"));

@@ -35,6 +35,9 @@ public final class GraceModule implements Listener {
     private final NamespacedKey leftKey;   // remaining milliseconds
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
 
+    /** Players who currently have our effects. */
+    private final java.util.Set<UUID> applied = new java.util.HashSet<>();
+
     public GraceModule(SMPCore plugin) {
         this.plugin = plugin;
         this.leftKey = new NamespacedKey(plugin, "grace_left");
@@ -99,6 +102,7 @@ public final class GraceModule implements Listener {
     }
 
     private void apply(Player p, long ms) {
+        applied.add(p.getUniqueId());
         int ticks = (int) Math.min(Integer.MAX_VALUE / 2, ms / 50 + 40);
         if (c().getBoolean("grace.resistance.enabled", true))
             p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, ticks, level() - 1, false, false, true));
@@ -143,6 +147,7 @@ public final class GraceModule implements Listener {
     }
 
     private void end(Player p, boolean message) {
+        applied.remove(p.getUniqueId());
         p.removePotionEffect(PotionEffectType.RESISTANCE);
         p.removePotionEffect(PotionEffectType.SATURATION);
         if (boards.remove(p.getUniqueId()) != null) p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
@@ -155,7 +160,7 @@ public final class GraceModule implements Listener {
             long left = left(p);
             if (left <= 0) continue;
             if (!enabled()) {
-                if (boards.containsKey(p.getUniqueId())) end(p, false);
+                if (applied.contains(p.getUniqueId()) || boards.containsKey(p.getUniqueId())) end(p, false);
                 continue;
             }
             left -= 1000;

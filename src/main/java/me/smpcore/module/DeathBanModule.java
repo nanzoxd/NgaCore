@@ -38,7 +38,7 @@ public final class DeathBanModule implements Listener {
     private void load() {
         spectating.clear();
         if (!file.exists()) return;
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration y = me.smpcore.util.DataFile.load(file, plugin.getLogger());
         for (String k : y.getKeys(false)) {
             try {
                 spectating.put(UUID.fromString(k), y.getLong(k));
@@ -52,7 +52,7 @@ public final class DeathBanModule implements Listener {
         YamlConfiguration y = new YamlConfiguration();
         spectating.forEach((id, t) -> y.set(id.toString(), t));
         try {
-            y.save(file);
+            me.smpcore.util.DataFile.save(y, file);
         } catch (IOException ex) {
             plugin.getLogger().warning("Could not save spectators.yml: " + ex.getMessage());
         }

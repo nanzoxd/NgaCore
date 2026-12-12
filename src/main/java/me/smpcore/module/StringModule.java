@@ -118,6 +118,9 @@ public final class StringModule implements Listener, TabExecutor {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
-        last.remove(e.getPlayer().getUniqueId());
+        // keep running cooldowns (a relog must not reset them), drop the finished ones
+        long wait = (long) (plugin.getConfig().getDouble("cooldowns.items.string.seconds", 30) * 1000);
+        long now = System.currentTimeMillis();
+        last.values().removeIf(at -> now - at >= wait);
     }
 }

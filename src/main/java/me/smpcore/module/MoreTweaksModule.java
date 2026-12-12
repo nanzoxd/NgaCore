@@ -65,8 +65,12 @@ public final class MoreTweaksModule implements Listener {
             World w = p.getWorld();
             Location l = p.getLocation();
             if (l.getY() >= w.getMinHeight() - 16) continue;
-            Location to = w.getEnvironment() == World.Environment.NORMAL
-                    ? w.getHighestBlockAt(l).getLocation().add(0.5, 1, 0.5) : w.getSpawnLocation();
+            Location to = w.getSpawnLocation();
+            if (w.getEnvironment() == World.Environment.NORMAL) {
+                var top = w.getHighestBlockAt(l);
+                // an empty column would drop the player straight back into the void
+                if (!top.getType().isAir()) to = top.getLocation().add(0.5, 1, 0.5);
+            }
             p.setFallDistance(0f);
             p.teleport(to);
         }

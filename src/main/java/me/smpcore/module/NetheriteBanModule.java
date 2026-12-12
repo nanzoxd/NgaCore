@@ -83,7 +83,7 @@ public final class NetheriteBanModule implements Listener {
 
     private void warn(Player p) {
         Msg.bar(p, plugin.getConfig().getString("netherite-ban.message",
-                "That netherite upgrade is <#FF461F>banned</#FF461F> on this server."));
+                "That netherite upgrade is <#FF1919>banned</#FF1919> on this server."));
     }
 
     @EventHandler(priority = EventPriority.HIGH)

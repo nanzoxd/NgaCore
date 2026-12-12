@@ -30,7 +30,7 @@ public final class Theme {
     public static final String TEXT = SAND;
     public static final String DIM = SOFT;
     // bright UI accents (action bars, chat, menus)
-    public static final String RED = "#FF461F";
+    public static final String RED = "#FF1919";
     public static final String GREEN = "#5AFB5E";
     public static final String BLUE = "#46D4FF";
     // important messages: restart titles, warnings, notifications

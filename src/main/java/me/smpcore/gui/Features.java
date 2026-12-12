@@ -176,7 +176,7 @@ public final class Features {
                 sw(Category.WORLD, Material.COBWEB, "Cobweb Decay", "Placed cobwebs disappear after a few seconds.", "cobweb-decay"),
                 // Util
                 new Feature(Category.UTIL, Material.SOUL_LANTERN, "Death Effects", "", null, null, deathEffects(plugin)),
-                new Feature(Category.WORLD, Material.COMPASS, "Random TP", "New players start at a random spot.", "random-tp.enabled",
+                new Feature(Category.WORLD, Material.COMPASS, "Random TP", "New players glide down to a random spot.", "random-tp.enabled",
                         (p, back) -> new Menus.RandomTp(plugin, p, back).open()),
                 new Feature(Category.UTIL, Material.EMERALD, "Insta Restock", "Villagers and wandering traders restock instantly.", "instarestock.enabled", null),
                 sw(Category.UTIL, Material.ANVIL, "No \"Too Expensive\"", "Removes the anvil level cap.", "anvil-no-limit"),

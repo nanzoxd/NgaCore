@@ -39,7 +39,7 @@ public final class PunishManager implements Listener {
         mutes.clear();
         warns.clear();
         if (!file.exists()) return;
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration y = me.smpcore.util.DataFile.load(file, plugin.getLogger());
         ConfigurationSection m = y.getConfigurationSection("mutes");
         if (m != null) {
             for (String k : m.getKeys(false)) {
@@ -55,7 +55,7 @@ public final class PunishManager implements Listener {
             for (String k : w.getKeys(false)) {
                 ConfigurationSection per = w.getConfigurationSection(k);
                 if (per == null) continue;
-                List<Warn> l = new ArrayList<>();
+                List<Warn> l = new java.util.concurrent.CopyOnWriteArrayList<>();
                 for (String i : per.getKeys(false)) {
                     ConfigurationSection s = per.getConfigurationSection(i);
                     if (s != null) l.add(new Warn(s.getString("reason", ""), s.getString("staff", "Console"), s.getLong("time")));
@@ -81,7 +81,7 @@ public final class PunishManager implements Listener {
             }
         });
         try {
-            y.save(file);
+            me.smpcore.util.DataFile.save(y, file);
         } catch (IOException ex) {
             plugin.getLogger().warning("Could not save punish.yml: " + ex.getMessage());
         }
@@ -118,8 +118,25 @@ public final class PunishManager implements Listener {
         UUID id = e.getPlayer().getUniqueId();
         if (!muted(id)) return;
         e.setCancelled(true);
-        long t = mutes.getOrDefault(id, -1L);
-        Msg.send(e.getPlayer(), Theme.red("You are muted.") + " Remaining "
+        tellMuted(e.getPlayer());
+    }
+
+    /** Vanilla commands that also put text in front of other players. */
+    private static final java.util.Set<String> TALK = java.util.Set.of("me", "teammsg", "tm", "minecraft:me",
+            "minecraft:msg", "minecraft:tell", "minecraft:w", "minecraft:teammsg", "minecraft:tm");
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onMutedCommand(org.bukkit.event.player.PlayerCommandPreprocessEvent e) {
+        String name = e.getMessage().substring(1).split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
+        if (TALK.contains(name) && muted(e.getPlayer().getUniqueId())) {
+            e.setCancelled(true);
+            tellMuted(e.getPlayer());
+        }
+    }
+
+    public void tellMuted(Player p) {
+        long t = mutes.getOrDefault(p.getUniqueId(), -1L);
+        Msg.send(p, Theme.red("You are muted.") + " Remaining "
                 + Theme.orange(t < 0 ? "Permanent" : TimeUtil.format(t - System.currentTimeMillis())));
     }
 
@@ -130,7 +147,7 @@ public final class PunishManager implements Listener {
     }
 
     public int warn(UUID id, String name, String reason, String staff) {
-        List<Warn> l = warns.computeIfAbsent(id, k -> new ArrayList<>());
+        List<Warn> l = warns.computeIfAbsent(id, k -> new java.util.concurrent.CopyOnWriteArrayList<>());
         l.add(new Warn(reason, staff, System.currentTimeMillis()));
         save();
         int n = l.size();
@@ -147,6 +164,6 @@ public final class PunishManager implements Listener {
     }
 
     public void kick(Player p, String reason) {
-        p.kick(Theme.parse(Theme.GRADIENT + "You were kicked</gradient>\n\n<#9babc7>Reason <#FF461F>" + Theme.esc(reason)));
+        p.kick(Theme.parse(Theme.GRADIENT + "You were kicked</gradient>\n\n<#9babc7>Reason <#FF1919>" + Theme.esc(reason)));
     }
 }

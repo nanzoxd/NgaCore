@@ -41,12 +41,12 @@ public final class SpawnModule implements Listener {
     }
 
     public void load() {
-        data = YamlConfiguration.loadConfiguration(file);
+        data = me.smpcore.util.DataFile.load(file, plugin.getLogger());
     }
 
     private void save() {
         try {
-            data.save(file);
+            me.smpcore.util.DataFile.save(data, file);
         } catch (IOException e) {
             plugin.getLogger().warning("Could not save locations.yml: " + e.getMessage());
         }
@@ -178,7 +178,7 @@ public final class SpawnModule implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent e) {
         if (e.getEntity() instanceof Player p && pending.containsKey(p.getUniqueId())
                 && plugin.getConfig().getBoolean("spawn.cancel-on-damage", true)) {

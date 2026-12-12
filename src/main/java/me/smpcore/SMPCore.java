@@ -49,6 +49,7 @@ public final class SMPCore extends JavaPlugin {
     public me.smpcore.module.AntiHealthHook antiHealth;
     public me.smpcore.module.StaffModule staff;
     public me.smpcore.module.RandomTpModule randomTp;
+    public me.smpcore.module.GlideModule glide;
     private PotionModule potions;
     private EnchantModule enchants;
     public XaeroModule xaero;
@@ -64,6 +65,9 @@ public final class SMPCore extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        // a typo in config.yml would otherwise be "repaired" by saving defaults over it
+        java.io.File configFile = new java.io.File(getDataFolder(), "config.yml");
+        if (!me.smpcore.util.DataFile.readable(configFile, getLogger())) me.smpcore.util.DataFile.backup(configFile, getLogger());
         addMissingDefaults();
         me.smpcore.util.Heads.init(this);
         migrateLookAndFeel();
@@ -118,7 +122,9 @@ public final class SMPCore extends JavaPlugin {
         pm.registerEvents(staff, this);
         spawn = new me.smpcore.module.SpawnModule(this);
         pm.registerEvents(spawn, this);
-        randomTp = new me.smpcore.module.RandomTpModule(this);
+        glide = new me.smpcore.module.GlideModule(this);
+        pm.registerEvents(glide, this);
+        randomTp = new me.smpcore.module.RandomTpModule(this, glide);
         pm.registerEvents(randomTp, this);
         grace = new GraceModule(this);
         pm.registerEvents(grace, this);
@@ -186,6 +192,11 @@ public final class SMPCore extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        // without our listeners an open menu would let its items be taken
+        for (org.bukkit.entity.Player p : getServer().getOnlinePlayers()) {
+            if (p.getOpenInventory().getTopInventory().getHolder() instanceof me.smpcore.gui.Gui) p.closeInventory();
+        }
+        if (randomTp != null) randomTp.shutdown();   // ends glides, releases chunk tickets
         if (keybindProbes != null) keybindProbes.shutdown();
         if (restart != null) restart.onShutdown();
     }
@@ -238,6 +249,10 @@ public final class SMPCore extends JavaPlugin {
      * Keeps updates painless: replace only the jar. Every setting this version adds that is missing from the saved
      * config.yml is added with its default; nothing you already have is changed or removed.
      */
+    private static boolean userMap(org.bukkit.configuration.file.FileConfiguration cfg, String key, String section) {
+        return key.startsWith(section + ".") && cfg.contains(section, true);
+    }
+
     private void addMissingDefaults() {
         var cfg = getConfig();
         var def = cfg.getDefaults();
@@ -247,6 +262,9 @@ public final class SMPCore extends JavaPlugin {
             if (def.isConfigurationSection(key)) continue;
             // presets are yours to edit: a preset you deleted or renamed must not come back
             if (key.startsWith("death-effects.presets.") && cfg.isConfigurationSection("death-effects.presets")) continue;
+            // same for the other lists you manage yourself
+            if (userMap(cfg, key, "punish.escalation") || userMap(cfg, key, "tempban.presets")
+                    || userMap(cfg, key, "announce.presets")) continue;
             if (!cfg.contains(key, true)) {
                 cfg.set(key, def.get(key));
                 changed = true;
@@ -427,7 +445,9 @@ public final class SMPCore extends JavaPlugin {
         new FeatureListMenu(this, p, "Settings", () -> features, null).open();
     }
 
-    public void reload() {
+    /** @return false when config.yml has a YAML error; the settings in memory are then kept. */
+    public boolean reload() {
+        if (!me.smpcore.util.DataFile.readable(new java.io.File(getDataFolder(), "config.yml"), getLogger())) return false;
         reloadConfig();
         Msg.init(this);
         tempBans.load();
@@ -440,5 +460,7 @@ public final class SMPCore extends JavaPlugin {
         modBlocker.load();
         dragon.applyAll();
         xaero.applyAll();
+        randomTp.settingsChanged();
+        return true;
     }
 }

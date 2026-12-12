@@ -45,6 +45,9 @@ public final class CooldownModule implements Listener {
     private final SMPCore plugin;
     private final Map<UUID, Long> lastNotice = new HashMap<>();
 
+    /** Vanilla forgets item cooldowns on logout: remember when each one ends. */
+    private final Map<UUID, Map<Material, Long>> saved = new HashMap<>();
+
     public CooldownModule(SMPCore plugin) {
         this.plugin = plugin;
     }
@@ -157,7 +160,33 @@ public final class CooldownModule implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
-        lastNotice.remove(e.getPlayer().getUniqueId());
+        Player p = e.getPlayer();
+        lastNotice.remove(p.getUniqueId());
+        long now = System.currentTimeMillis();
+        saved.values().removeIf(m -> m.values().stream().allMatch(end -> end <= now));
+        Map<Material, Long> left = new HashMap<>();
+        for (Cd cd : ITEMS) {
+            if (!active(cd.key())) continue;
+            Material[] mats = cd.key().equals("spear") ? Items.spears() : new Material[] {cd.icon()};
+            for (Material m : mats) {
+                int ticks = p.getCooldown(m);
+                if (ticks > 0) left.put(m, now + ticks * 50L);
+            }
+        }
+        if (!left.isEmpty()) saved.put(p.getUniqueId(), left);
+    }
+
+    @EventHandler
+    public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        Map<Material, Long> left = saved.remove(p.getUniqueId());
+        if (left == null) return;
+        later(() -> {
+            long now = System.currentTimeMillis();
+            left.forEach((m, end) -> {
+                if (end > now) p.setCooldown(m, (int) ((end - now) / 50L));
+            });
+        });
     }
 
 }

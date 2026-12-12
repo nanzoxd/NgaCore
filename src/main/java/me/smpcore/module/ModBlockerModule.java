@@ -68,7 +68,7 @@ public final class ModBlockerModule implements Listener {
     public synchronized void load() {
         attempts.clear();
         if (!file.exists()) return;
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration y = me.smpcore.util.DataFile.load(file, plugin.getLogger());
         ConfigurationSection s = y.getConfigurationSection("attempts");
         if (s == null) return;
         for (String k : s.getKeys(false)) {
@@ -95,7 +95,7 @@ public final class ModBlockerModule implements Listener {
             y.set(p + ".count", a.count());
         }
         try {
-            y.save(file);
+            me.smpcore.util.DataFile.save(y, file);
         } catch (IOException ex) {
             plugin.getLogger().warning("Could not save modblocker.yml: " + ex.getMessage());
         }
@@ -315,14 +315,14 @@ public final class ModBlockerModule implements Listener {
 
     /** Same look as FreecamGuard's screen: red heading, then "You are using <mod>". */
     private static final List<String> DEFAULT_SCREEN = List.of(
-            "<bold><#FF461F>\u2716 Disallowed Mod Detected</#FF461F></bold>",
+            "<bold><#FF1919>\u2716 Disallowed Mod Detected</#FF1919></bold>",
             " ",
-            "<gray>You are using <bold><#FF461F><mods></#FF461F></bold><gray>.",
-            "<gray>This is <#FF461F>not allowed</#FF461F><gray> on this server.",
+            "<gray>You are using <bold><#FF1919><mods></#FF1919></bold><gray>.",
+            "<gray>This is <#FF1919>not allowed</#FF1919><gray> on this server.",
             "<gray>Remove it and rejoin to play.");
 
     private static final List<String> DEFAULT_SCREEN_NO_ANSWER = List.of(
-            "<bold><#FF461F>\u2716 Anti-Cheat Check Failed</#FF461F></bold>",
+            "<bold><#FF1919>\u2716 Anti-Cheat Check Failed</#FF1919></bold>",
             " ",
             "<gray>You did not close the verification sign.",
             "<gray>Please <bold><white>rejoin</white></bold><gray> and <white>close the sign</white><gray> that pops up.",

@@ -47,9 +47,9 @@ string:
   sound-fail: { sound: entity.villager.no, volume: 1.0, pitch: 1.0 }
   messages:
     filled: "<#9babc7>Filled your inventory with <#FFFB43><amount> string</#FFFB43><#9babc7>."
-    no-space: "<#FF461F>No space in your inventory.</#FF461F> <#9babc7>Free a slot first."
+    no-space: "<#FF1919>No space in your inventory.</#FF1919> <#9babc7>Free a slot first."
     wait: "<#9babc7>Wait <#FFFB43><time>s</#FFFB43> <#9babc7>before using /string again."
-    disabled: "<#FF461F>/string is disabled.</#FF461F>"
+    disabled: "<#FF1919>/string is disabled.</#FF1919>"
 
 # ── Item ban (also used by the Spear Ban menu)
 # whitelist: custom weapons that stay allowed even when their base item is banned. Add them in /smp -> Spear Ban ->
@@ -64,14 +64,14 @@ item-ban:
   banned: []                      # whole item types
   exact: []                       # exact items (enchanted books, potions, named items), managed in the menu
   whitelist: []                   # custom weapons allowed even if their base item is banned (managed in the menu)
-  message: "That item is <#FF461F>banned</#FF461F> on this server."
+  message: "That item is <#FF1919>banned</#FF1919> on this server."
 
 # ── Item limit (/smp -> Item Limit) ───────────────────────────
 # A player can carry only N of an item, the rest is dropped from the inventory. Bypass: smpcore.bypass.itemlimit
 item-limit:
   enabled: false
   default-limit: 2                # limit given to newly added items
-  message: "<#9babc7>You can only carry <#FFFB43><limit> <#FF461F><item></#FF461F><#9babc7>."
+  message: "<#9babc7>You can only carry <#FFFB43><limit> <#FF1919><item></#FF1919><#9babc7>."
   rules: []                       # managed in the menu (exact items are saved with their enchantments, potion type ...)
 
 # ── Anti Health Indicator (needs ProtocolLib) ─────────────────
@@ -95,7 +95,7 @@ anti-health:
 # touched. Switch in /smp -> PVP -> Mace Ban. Bypass: smpcore.bypass.itemban
 mace-ban:
   enabled: true
-  message: "The <#FF461F>Mace</#FF461F> can't be crafted on this server."
+  message: "The <#FF1919>Mace</#FF1919> can't be crafted on this server."
 
 # ── Netherite ban (Netherite menu) ────────────────────────────
 # Only armour and tools (and the spear). A banned piece can't be upgraded at the Smithing Table.
@@ -103,7 +103,7 @@ mace-ban:
 netherite-ban:
   enabled: true
   items: []          # e.g. [NETHERITE_HELMET, NETHERITE_SWORD]
-  message: "That netherite upgrade is <#FF461F>banned</#FF461F> on this server."
+  message: "That netherite upgrade is <#FF1919>banned</#FF1919> on this server."
 
 # ── Insta Restock (switch in /smp -> Util) ────────────────────
 # Villagers and wandering traders restock the moment a trade screen opens or a trade is made.
@@ -150,27 +150,27 @@ combat:
   titles: true                   # show the big title text for tagged / ended
   messages:
     bar: "<#850120>🕛 ᴄᴏᴍʙᴀᴛ : <time>"
-    tagged: "<#9babc7>You are in <#850120>combat</#850120>. <#FF461F>Don't log out.</#FF461F>"
+    tagged: "<#9babc7>You are in <#850120>combat</#850120>. <#FF1919>Don't log out.</#FF1919>"
     ended: "<#9babc7>You are <#5AFB5E>out of combat</#5AFB5E>. <#9babc7>You can use commands again."
-    rejoin-quit: "<#FF461F><player> <#9babc7>disconnected in <#850120>combat</#850120>. They have <#FFFB43><time>s</#FFFB43> to rejoin"
-    rejoin-expired: "<#FF461F><player> <#9babc7>did not rejoin in time <#850120>(combat logout)"
+    rejoin-quit: "<#FF1919><player> <#9babc7>disconnected in <#850120>combat</#850120>. They have <#FFFB43><time>s</#FFFB43> to rejoin"
+    rejoin-expired: "<#FF1919><player> <#9babc7>did not rejoin in time <#850120>(combat logout)"
     rejoin-ok: "<#9babc7>Welcome back! You rejoined in time, <#5AFB5E>no penalty</#5AFB5E>. <#850120>Combat</#850120> <#9babc7>resumes for <#FFFB43><time>s"
     rejoin-ok-title: "<#5AFB5E><bold>ʏᴏᴜ ʀᴇᴊᴏɪɴᴇᴅ ɪɴ ᴛɪᴍᴇ"
     rejoin-ok-subtitle: "<#9babc7>No penalty"
-    rejoin-late: "<#9babc7>You did not rejoin in time after disconnecting in <#850120>combat</#850120> <#9babc7>and were <#FF461F>killed</#FF461F>."
-    rejoin-late-title: "<#FF461F><bold>ᴄᴏᴍʙᴀᴛ ʟᴏɢᴏᴜᴛ"
+    rejoin-late: "<#9babc7>You did not rejoin in time after disconnecting in <#850120>combat</#850120> <#9babc7>and were <#FF1919>killed</#FF1919>."
+    rejoin-late-title: "<#FF1919><bold>ᴄᴏᴍʙᴀᴛ ʟᴏɢᴏᴜᴛ"
     rejoin-late-subtitle: "<#9babc7>You did not come back in time"
     ended-title: "<#5AFB5E><bold>ᴏᴜᴛ ᴏꜰ ᴄᴏᴍʙᴀᴛ"
     ended-subtitle: "<#9babc7>You are safe now"
     tagged-title: "<#850120><bold>ɪɴ ᴄᴏᴍʙᴀᴛ"
-    tagged-subtitle: "<#FF461F>Don't log out"
+    tagged-subtitle: "<#FF1919>Don't log out"
     safe-enter: "<#5AFB5E>You entered a safe zone <#9babc7>· PvP is off here"
-    safe-leave: "<#FF461F>You left the safe zone <#9babc7>· PvP is on"
-    command: "<#FF461F>/<command></#FF461F> <#9babc7>is blocked in combat.</#9babc7> <#FF7659><time>s</#FF7659> <#9babc7>left."
-    logout: "<#FF461F><player></#FF461F> <#9babc7>logged out in</#9babc7> <#850120>combat</#850120><#9babc7>."
-    safe-entry: "<#9babc7>The safe zone is <#FF461F>closed</#FF461F> <#9babc7>while you are in combat.</#9babc7> <#FF7659><time>s</#FF7659> <#9babc7>left."
+    safe-leave: "<#FF1919>You left the safe zone <#9babc7>· PvP is on"
+    command: "<#FF1919>/<command></#FF1919> <#9babc7>is blocked in combat.</#9babc7> <#FF7659><time>s</#FF7659> <#9babc7>left."
+    logout: "<#FF1919><player></#FF1919> <#9babc7>logged out in</#9babc7> <#850120>combat</#850120><#9babc7>."
+    safe-entry: "<#9babc7>The safe zone is <#FF1919>closed</#FF1919> <#9babc7>while you are in combat.</#9babc7> <#FF7659><time>s</#FF7659> <#9babc7>left."
     spawn-blocked: "<#9babc7>You can't teleport while in <#850120>combat</#850120><#9babc7>.</#9babc7> <#FF7659><time>s</#FF7659> <#9babc7>left.</#9babc7>"
-    safe-pvp: "<#9babc7>PvP is <#FF461F>off</#FF461F> <#9babc7>in the safe zone."
+    safe-pvp: "<#9babc7>PvP is <#FF1919>off</#FF1919> <#9babc7>in the safe zone."
 
 # ── Grace (switch in /smp -> PVP -> Grace) ───────────────────
 # Resistance IV + Saturation for 30 minutes and a sidebar clock "[clock] ɢʀᴀᴄᴇ / 30:00".
@@ -196,18 +196,88 @@ spawn:
   respawn-at-spawn: false        # respawn at /spawn when the player has no bed or anchor
 
 # ── Random TP on first join ──────────────────────────────────
-# New players (first join only) are sent to a random safe spot within radius blocks of the centre.
+# New players (first join only) are sent to a random safe spot between min-radius and radius blocks of the centre.
+# With glide on they are dropped from glide.height blocks above that spot and glide down (no elytra needed).
 random-tp:
   enabled: false
-  radius: 5000
+  radius: 5000                   # furthest a player can be sent
+  min-radius: 0                  # closest a player can land to the centre (0 = anywhere inside radius)
   center: spawn                  # spawn, world (the world spawn) or "x,z" such as "0,0"
   world: ""                      # blank = the main world
-  tries: 30                      # spots to try before giving up (new players then stay where they are)
+  # Fixed spots: found once, saved in rtp-spots.yml and kept loaded. New players spawn straight in the air above one
+  # of them while joining (no spawn stop, no waiting). Changing the centre, world or radius finds new spots.
+  spots:
+    enabled: true
+    count: 100                   # 5-500; 70 joins at once are spread round-robin over them
+  tries: 30                      # random points one background search tries before giving up
+  # Join waves (60-70 players at once): players wait in one queue and share a few background searches.
+  search-threads: 3              # spot searches running at the same time (1-8)
+  max-per-tick: 3                # players teleported per tick, so a big wave is spread over a second or two (1-20)
+  timeout-seconds: 20            # a player still waiting after this long stays where they are
   respawn:
     enabled: false               # random spawn after death
     only-without-bed: true       # players with a bed or respawn anchor still respawn there
-    pool: 4                      # spots kept ready, so respawning is instant
+    pool: 4                      # spots kept ready, so joining and respawning are instant
     message: true
+  # Glide animation (/smp -> World -> Random TP -> Glide Settings). Everything here can be changed in game.
+  glide:
+    enabled: true                # false = plain teleport, no glide
+    height: 110                  # blocks above the landing spot where the glide starts (20-300)
+    push: 0.9                    # first push forward, blocks per tick
+    on-join: true                # glide on the first join
+    on-respawn: true             # glide after a random respawn (random-tp.respawn.enabled)
+    duration-limit-seconds: 0    # 0 = never forced down
+    double-sneak: { enabled: true, window-ms: 400 }   # double-tap sneak to land
+    actionbar:
+      enabled: true
+      text: "<#A7C7E7>Double <#FFB6C1>Shift <#A7C7E7>To Land"
+    landing:
+      mode: SLOW_FALL            # SLOW_FALL or NORMAL_LANDING
+      slow-falling-seconds: 20
+      fall-protection-ms: 3000
+      countdown: { enabled: true, seconds: 3 }   # 3-2-1 title after a double-sneak
+      landed-title:              # editable: /smp -> World -> Random TP -> Glide Settings -> Texts
+        enabled: true
+        text: "Successfully Landed"
+        colors: ["#00CCFF", "#8AE8FF", "#00CCFF"]
+        stay-ticks: 50
+    particles:
+      enabled: true
+      type: FIREWORK             # FIREWORK FLAME END_ROD CLOUD SMOKE CRIT ELECTRIC_SPARK SOUL_FIRE_FLAME HAPPY_VILLAGER GLOW SNOWFLAKE WAX_ON
+      interval-ticks: 1
+      count: 3
+      back-offset: 1.4
+      max-per-emit: 8            # hard cap, keeps the trail cheap
+      # With more than 20 gliders at once the trail thins out (half as many, then a quarter as often above 40).
+    # The two titles shown right after the launch ("Relique S2"). Edit them in game or here.
+    # text: MiniMessage allowed. colors: 1-5 hex colours, drawn as a gradient.
+    intro:
+      enabled: true
+      first-join-only: true      # false = also after a random respawn
+      small-caps: true
+      glint: { enabled: true, sweep-ticks: 24 }   # a white shine sweeps across the letters, with the "glint" sound
+      delay-ticks: 20
+      gap-ticks: 70
+      stay-ticks: 50
+      title:
+        text: "⚔ Relique S2 ⚔"
+        colors: ["#00CCFF", "#8AE8FF", "#00CCFF"]
+      started:
+        text: "Started"
+        colors: ["#FFFFFF", "#D4DCE8", "#FFFFFF"]
+    # Each sound: key (blank = silent), volume, pitch. Played to the gliding player only.
+    sounds:
+      enabled: true
+      launch: { sound: "ui.toast.challenge_complete", volume: 1.0, pitch: 1.0 }
+      glide-start: { sound: "entity.firework_rocket.launch", volume: 1.0, pitch: 1.0 }
+      double-sneak: { sound: "item.armor.equip_elytra", volume: 1.0, pitch: 1.0 }
+      countdown: { sound: "block.note_block.pling", volume: 1.0, pitch: 1.0 }
+      falling: { sound: "item.elytra.flying", volume: 0.5, pitch: 1.0, interval-ticks: 20 }
+      landing: { sound: "block.amethyst_block.chime", volume: 0.3, pitch: 1.2 }
+      landed-title: { sound: "entity.firework_rocket.twinkle", volume: 1.0, pitch: 1.0 }
+      intro-title: { sound: "block.enchantment_table.use", volume: 1.0, pitch: 1.0 }
+      glint: { sound: "block.amethyst_block.resonate", volume: 0.8, pitch: 1.6 }   # plays as the shine starts on every title
+      intro-started: { sound: "entity.player.levelup", volume: 1.0, pitch: 1.2 }
 
 # ── Death effects (/smp -> Util -> Death Effects) ─────────────
 # Sounds, particles and fireworks where a player dies. Only players within "radius" blocks hear and see it.
@@ -280,7 +350,7 @@ potion-limiter:
   block-brewing: true            # stands refuse to brew banned potions
   block-use: true                # can't drink / splash / lingering / tipped arrows
   allow-command-effects: true    # /effect give and plugins can still apply banned effects
-  message: "That potion effect is <#FF461F>limited</#FF461F> on this server."
+  message: "That potion effect is <#FF1919>limited</#FF1919> on this server."
   effects:
     strength: 1
     speed: 2
@@ -294,16 +364,16 @@ enchant-limiter:
   item-limits: {}
   #  item-limits:
   #    "*_SWORD": { sharpness: 4 }
-  message: "That enchantment is <#FF461F>over the limit</#FF461F> on this server."
+  message: "That enchantment is <#FF1919>over the limit</#FF1919> on this server."
   clean-existing: true            # also lower / remove enchantments on items that already exist: chests, /enchant, loot, inventories
-  clean-message: "<#9babc7>Enchantments <#FF461F>over the limit</#FF461F> <#9babc7>were lowered."
+  clean-message: "<#9babc7>Enchantments <#FF1919>over the limit</#FF1919> <#9babc7>were lowered."
 
 # ── Dimension ban ─────────────────────────────────────────────
 dimension-ban:
   nether: false
   end: false
   block-teleports: true
-  message: "<#FF7659><dimension></#FF7659> is currently <#FF461F>closed</#FF461F>."
+  message: "<#FF7659><dimension></#FF7659> is currently <#FF1919>closed</#FF1919>."
 
 # ── Death ban ─────────────────────────────────────────────────
 death-ban:
@@ -317,7 +387,7 @@ death-ban:
 tempban:
   default-reason: "No reason given"
   broadcast: true
-  broadcast-message: "<#FF461F><player></#FF461F> <#9babc7>was banned for</#9babc7> <#FF7659><duration></#FF7659> <#9babc7>(<reason>)"
+  broadcast-message: "<#FF1919><player></#FF1919> <#9babc7>was banned for</#9babc7> <#FF7659><duration></#FF7659> <#9babc7>(<reason>)"
   # Where banned players can appeal (shown on the ban screen, e.g. your Discord invite).
   appeal: "discord.gg/yourserver"
   # Ban animation: a giant mace slams the player (red shockwave), then they are kicked with the ban screen.
@@ -335,9 +405,9 @@ tempban:
   # Kick / login screen. Placeholders: <reason> <remaining> <expires> <duration> <staff> <appeal>
   # <remaining> is calculated when the player joins or is kicked, so it is always the time left.
   screen:
-    - "<bold><#FF461F>ʏᴏᴜ ᴀʀᴇ ʙᴀɴɴᴇᴅ</#FF461F></bold>"
+    - "<bold><#FF1919>ʏᴏᴜ ᴀʀᴇ ʙᴀɴɴᴇᴅ</#FF1919></bold>"
     - ""
-    - "<gradient:#9babc7:#6981ab>Reason</gradient> <#FF461F><reason>"
+    - "<gradient:#9babc7:#6981ab>Reason</gradient> <#FF1919><reason>"
     - "<gradient:#9babc7:#6981ab>Time left</gradient> <#FF7659><remaining>"
     - "<gradient:#9babc7:#6981ab>Duration</gradient> <#FFFB43><duration>"
     - "<gradient:#9babc7:#6981ab>Expires</gradient> <#46D4FF><expires>"
@@ -362,6 +432,9 @@ chat:
   safe-mode: false
   format:
     enabled: true
+    # true = vanilla look "<name> message" (heads, team colours and other plugins' prefixes kept), the "text" below is then ignored.
+    # false = the custom "text" format below. Toggle in /smp, Chat ("Vanilla chat style").
+    vanilla: false
     # <phead> = player head (1.21.9+), <player> = name (with team colour, prefix, suffix), <message> = text
     # <teamtag> = what other plugins put in front of the name (Teams tag, LuckPerms prefix, ...) <chatsuffix> = after the name.
     # This is picked up automatically from every chat / team plugin, like vanilla, nothing to set up.
@@ -384,17 +457,17 @@ chat:
   messages:
     cooldown: "<#9babc7>Slow down <#FF7659><time>s</#FF7659> left."
     duplicate: "<#9babc7>You already sent that. <#46D4FF>Say something new."
-    blocked-word: "<#FF461F>Watch your language."
-    links: "<#FF461F>Links are not allowed in chat."
+    blocked-word: "<#FF1919>Watch your language."
+    links: "<#FF1919>Links are not allowed in chat."
     pm-usage: "<#9babc7>Usage <#46D4FF>/msg <player> <message>"
-    pm-offline: "<#FF461F>That player isn't online."
+    pm-offline: "<#FF1919>That player isn't online."
     pm-nobody: "<#9babc7>Nobody to reply to."
     pm-sent: "<#850120>[MSG] <#cdd5e3>you <#9babc7>→ <#46D4FF><target><#9babc7>: <#cdd5e3><message>"
     pm-received: "<#850120>[MSG] <#46D4FF><sender> <#9babc7>→ <#cdd5e3>you<#9babc7>: <#cdd5e3><message>"
     join: "<#5AFB5E>→ <phead><white><player></white> joined"
-    leave: "<#FF461F>← <phead><white><player></white> left"
+    leave: "<#FF1919>← <phead><white><player></white> left"
     join-bracket: "<#5AFB5E>[+] <phead><white><player></white> joined"
-    leave-bracket: "<#FF461F>[-] <phead><white><player></white> left"
+    leave-bracket: "<#FF1919>[-] <phead><white><player></white> left"
   sounds:
     mention:         { sound: "block.note_block.chime", volume: 1.0, pitch: 1.6 }
     private-message: { sound: "block.note_block.bell",  volume: 1.0, pitch: 1.4 }
@@ -410,7 +483,7 @@ anti-water-fight:
   bucket-grace-seconds: 15
   wither-level: 2               # 1 = Wither I, 2 = Wither II
   wither-seconds: 4
-  message: "<#FF461F>Water fighting is banned.</#FF461F> <#9babc7>Get out of the water."
+  message: "<#FF1919>Water fighting is banned.</#FF1919> <#9babc7>Get out of the water."
 
 # ── Announcements ─────────────────────────────────────────────
 # /announce <message>  animated title + message under it + chat line + title sounds
@@ -637,14 +710,14 @@ mod-blocker:
       - { key: "key.category.baritoneui.baritoneui", mod: "Baritone UI", enabled: true }
   # Kick screen for a blocked mod (FreecamGuard style). Placeholders: <mods> (every blocked mod, e.g. "Freecam, Wurst") <player> <appeal>
   screen:
-    - "<bold><#FF461F>✖ Disallowed Mod Detected</#FF461F></bold>"
+    - "<bold><#FF1919>✖ Disallowed Mod Detected</#FF1919></bold>"
     - " "
-    - "<gray>You are using <bold><#FF461F><mods></#FF461F></bold><gray>."
-    - "<gray>This is <#FF461F>not allowed</#FF461F><gray> on this server."
+    - "<gray>You are using <bold><#FF1919><mods></#FF1919></bold><gray>."
+    - "<gray>This is <#FF1919>not allowed</#FF1919><gray> on this server."
     - "<gray>Remove it and rejoin to play."
   # Kick screen when kick-no-answer is on and the client never answered the sign
   screen-no-response:
-    - "<bold><#FF461F>✖ Anti-Cheat Check Failed</#FF461F></bold>"
+    - "<bold><#FF1919>✖ Anti-Cheat Check Failed</#FF1919></bold>"
     - " "
     - "<gray>You did not close the verification sign."
     - "<gray>Please <bold><white>rejoin</white></bold><gray> and <white>close the sign</white><gray> that pops up."

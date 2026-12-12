@@ -54,6 +54,8 @@ public final class ItemBanModule implements Listener {
     /** Exact items: signature -> a copy of the item (amount 1), in the order they were added. */
     private final Map<String, ItemStack> exact = new LinkedHashMap<>();
 
+    private final Set<Material> exactTypes = EnumSet.noneOf(Material.class);
+
     /** One line of the Item Ban menu: a whole type ({@code item == null}) or one exact item. */
     public record Entry(Material material, ItemStack item) {}
 
@@ -75,6 +77,12 @@ public final class ItemBanModule implements Listener {
         for (Object o : plugin.getConfig().getList("item-ban.exact", List.of())) {
             if (o instanceof ItemStack it && !it.getType().isAir()) exact.put(sig(it), one(it));
         }
+        indexExact();
+    }
+
+    private void indexExact() {
+        exactTypes.clear();
+        for (ItemStack it : exact.values()) exactTypes.add(it.getType());
     }
 
     private static ItemStack one(ItemStack it) {
@@ -207,7 +215,7 @@ public final class ItemBanModule implements Listener {
     public boolean isBanned(ItemStack it) {
         if (it == null || it.getType().isAir() || !enabled()) return false;
         if (banned.contains(it.getType()) && !whitelist.matches(it)) return true;
-        return !exact.isEmpty() && exact.containsKey(sig(it));
+        return exactTypes.contains(it.getType()) && exact.containsKey(sig(it));
     }
 
     public void set(Material m, boolean ban) {
@@ -217,6 +225,7 @@ public final class ItemBanModule implements Listener {
     }
 
     private void save() {
+        indexExact();
         plugin.getConfig().set("item-ban.banned", banned.stream().map(Enum::name).sorted().toList());
         plugin.getConfig().set("item-ban.exact", new ArrayList<>(exact.values()));
         plugin.saveConfig();
@@ -272,6 +281,12 @@ public final class ItemBanModule implements Listener {
         if (r != null && isBanned(r)) e.getInventory().setResult(null);
     }
 
+    /** Crafter blocks can't make banned items either. */
+    @EventHandler(ignoreCancelled = true)
+    public void onCrafter(org.bukkit.event.block.CrafterCraftEvent e) {
+        if (isBanned(e.getResult())) e.setCancelled(true);
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onPickup(EntityPickupItemEvent e) {
         if (e.getEntity() instanceof Player p && !bypass(p) && isBanned(e.getItem().getItemStack())) {
@@ -279,8 +294,10 @@ public final class ItemBanModule implements Listener {
         }
     }
 
-    @EventHandler(ignoreCancelled = true)
+    /** No ignoreCancelled: Bukkit reports every right click on air as "cancelled". */
+    @EventHandler
     public void onUse(PlayerInteractEvent e) {
+        if (e.useItemInHand() == org.bukkit.event.Event.Result.DENY) return;
         if (!opt("block-use") || e.getAction() == Action.PHYSICAL) return;
         ItemStack it = e.getItem();
         if (it != null && isBanned(it) && !bypass(e.getPlayer())) {

@@ -209,7 +209,9 @@ public final class FeatureListMenu extends PagedGui<Feature> {
         }
         set(52, Items.of(Material.REDSTONE).name("Reload config")
                 .lore("Re-reads " + Theme.blue("config.yml") + " after manual edits.").build(), e -> {
-            plugin.reload();
+            if (!plugin.reload()) {
+                me.smpcore.util.Msg.send(viewer, me.smpcore.util.Theme.red("config.yml has a YAML error, nothing was reloaded. See the console."));
+            }
             refresh();
         });
     }

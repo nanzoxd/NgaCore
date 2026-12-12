@@ -56,7 +56,10 @@ public final class InstaRestockModule implements Listener {
             if (noPenalty) r.setDemand(0);
             v.setRecipe(i, r);
         }
-        last.put(v.getUniqueId(), now);
+        if (wait > 0) {
+            last.values().removeIf(t -> now - t >= wait);
+            last.put(v.getUniqueId(), now);
+        }
     }
 
     @EventHandler

@@ -1,5 +1,6 @@
 package me.smpcore.gui;
 
+import me.smpcore.util.Msg;
 import java.util.ArrayList;
 import java.util.List;
 import me.smpcore.SMPCore;
@@ -25,6 +26,11 @@ public final class WarpMenu extends Gui {
         this.parent = parent;
     }
 
+    /** Every player who may use /warps may click here; the admin-only actions are checked on their own. */
+    @Override public String permission() {
+        return "smpcore.warp";
+    }
+
     @Override protected void build() {
         border();
         backButton(parent);
@@ -35,7 +41,13 @@ public final class WarpMenu extends Gui {
         set(49, Items.of(Material.NETHER_STAR).name(Theme.grad("Spawn"))
                 .lore(Lore.left() + " " + Lore.key(true) + " " + Theme.c(Theme.DIM, "to Teleport")).build(), e -> {
             viewer.closeInventory();
-            plugin.spawn.teleport(viewer, plugin.spawn.spawn(), "spawn");
+            if (!viewer.hasPermission("smpcore.spawn")) {
+                Msg.send(viewer, Theme.red("You don't have permission to do that."));
+            } else if (!plugin.spawn.enabled() && !viewer.hasPermission("smpcore.admin")) {
+                Msg.send(viewer, Theme.red("Spawn is disabled."));
+            } else {
+                plugin.spawn.teleport(viewer, plugin.spawn.spawn(), "spawn");
+            }
         });
         if (warps.isEmpty()) {
             set(22, Items.of(Material.BARRIER).name("No warps yet")
@@ -52,12 +64,16 @@ public final class WarpMenu extends Gui {
             lore.add(Lore.left() + " " + Lore.key(true) + " " + Theme.c(Theme.DIM, "to Teleport"));
             if (admin) lore.add(Lore.right() + " " + Lore.key(false) + " " + Theme.c(Theme.DIM, "to Delete"));
             set(SLOTS[i], Items.of(Material.ENDER_PEARL).name(Theme.esc(name)).lore(lore).build(), e -> {
-                if (e.isRightClick() && admin) {
+                if (e.isRightClick() && viewer.hasPermission("smpcore.admin")) {
                     plugin.spawn.delWarp(name);
                     refresh();
                 } else if (e.isLeftClick()) {
                     viewer.closeInventory();
-                    plugin.spawn.teleport(viewer, l, "warp " + name);
+                    if (!plugin.spawn.warpsEnabled() && !viewer.hasPermission("smpcore.admin")) {
+                        Msg.send(viewer, Theme.red("Warps are disabled."));
+                    } else {
+                        plugin.spawn.teleport(viewer, l, "warp " + name);
+                    }
                 }
             });
         }

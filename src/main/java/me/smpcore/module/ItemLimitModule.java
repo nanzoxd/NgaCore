@@ -58,6 +58,8 @@ public final class ItemLimitModule implements Listener {
     private final List<Rule> rules = new ArrayList<>();
     private final Map<UUID, Long> lastNotice = new ConcurrentHashMap<>();
 
+    private final java.util.Set<UUID> queued = new java.util.HashSet<>();
+
     public ItemLimitModule(SMPCore plugin) {
         this.plugin = plugin;
         load();
@@ -168,7 +170,7 @@ public final class ItemLimitModule implements Listener {
 
     /** Drops everything over the limit: from the end of the inventory first, so the hotbar stays. */
     public void enforce(Player p) {
-        if (!enabled() || rules.isEmpty() || bypass(p)) return;
+        if (!enabled() || rules.isEmpty() || p.isDead() || bypass(p)) return;
         PlayerInventory inv = p.getInventory();
         for (Rule r : rules) {
             int excess = count(p, r) - r.limit();
@@ -176,6 +178,7 @@ public final class ItemLimitModule implements Listener {
             List<Integer> order = new ArrayList<>();
             for (int i = 35; i >= 0; i--) order.add(i);
             order.add(40);   // off hand
+            for (int i = 36; i <= 39; i++) order.add(i);   // armour is counted, so it must be droppable too
             for (int slot : order) {
                 if (excess <= 0) break;
                 ItemStack s = inv.getItem(slot);
@@ -203,9 +206,16 @@ public final class ItemLimitModule implements Listener {
     }
 
     private void later(Player p) {
+        if (!queued.add(p.getUniqueId())) return;   // one check per player per tick is enough
         Bukkit.getScheduler().runTask(plugin, () -> {
+            queued.remove(p.getUniqueId());
             if (p.isOnline()) enforce(p);
         });
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        lastNotice.remove(e.getPlayer().getUniqueId());
     }
 
     /** Picking up fills the free room only; what doesn't fit stays on the ground. */
@@ -213,26 +223,28 @@ public final class ItemLimitModule implements Listener {
     public void onPickup(EntityPickupItemEvent e) {
         if (!(e.getEntity() instanceof Player p) || !enabled() || bypass(p)) return;
         ItemStack st = e.getItem().getItemStack();
+        // the strictest matching rule decides (a type rule and an exact rule can both apply)
+        Rule strictest = null;
+        int room = Integer.MAX_VALUE;
         for (Rule r : rules) {
             if (!matches(r, st)) continue;
-            int room = r.limit() - count(p, r);
-            if (room <= 0) {
-                e.setCancelled(true);
-                notice(p, r, false);
-                return;
-            }
-            if (st.getAmount() > room) {
-                e.setCancelled(true);
-                ItemStack part = st.clone();
-                part.setAmount(room);
-                int left = p.getInventory().addItem(part).values().stream().mapToInt(ItemStack::getAmount).sum();
-                ItemStack rest = st.clone();
-                rest.setAmount(st.getAmount() - (room - left));
-                e.getItem().setItemStack(rest);
-                notice(p, r, false);
-                return;
+            int free = r.limit() - count(p, r);
+            if (free < room) {
+                room = free;
+                strictest = r;
             }
         }
+        if (strictest == null || st.getAmount() <= room) return;
+        e.setCancelled(true);
+        if (room > 0) {
+            ItemStack part = st.clone();
+            part.setAmount(room);
+            int left = p.getInventory().addItem(part).values().stream().mapToInt(ItemStack::getAmount).sum();
+            ItemStack rest = st.clone();
+            rest.setAmount(st.getAmount() - (room - left));
+            e.getItem().setItemStack(rest);
+        }
+        notice(p, strictest, false);
     }
 
     @EventHandler

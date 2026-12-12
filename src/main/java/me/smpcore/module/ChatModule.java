@@ -188,7 +188,7 @@ public final class ChatModule implements Listener {
                         if (Character.isUpperCase(ch)) upper++;
                     }
                 }
-                if (letters >= c().getInt("chat.caps.min-length", 8)
+                if (letters > 0 && letters >= c().getInt("chat.caps.min-length", 8)
                         && upper * 100 / letters > c().getInt("chat.caps.max-percent", 70)) {
                     if (!safe()) {
                         plain = plain.toLowerCase();
@@ -237,6 +237,17 @@ public final class ChatModule implements Listener {
                 if (line != null) return line;
                 try {
                     Decor d = decor(source);
+                    if (c().getBoolean("chat.format.vanilla", false)) {
+                        // vanilla look "<name> message" (the real chat.type.text translation) with only the head added in front
+                        Component who = Component.text().append(d.prefix())
+                                .append(shown(source, name).applyFallbackStyle(d.carry()))
+                                .append(d.suffix()).build();
+                        line = Component.text()
+                                .append(c().getBoolean("chat.heads.in-chat", true) ? head(source) : Component.empty())
+                                .append(Component.translatable("chat.type.text", who, message)).build();
+                        built.set(line);
+                        return line;
+                    }
                     // what other chat plugins put around the name (Teams, LuckPerms chat, Essentials...), taken automatically;
                     // the Teams placeholders are only the fallback when nothing arrived through the old chat format
                     Component tag = d.prefix().equals(Component.empty()) ? teamTag(source) : d.prefix();
@@ -414,6 +425,10 @@ public final class ChatModule implements Listener {
 
     public void sendPrivate(Player from, Player to, String message) {
         if (!c().getBoolean("chat.private-messages.enabled", true)) return;
+        if (plugin.punish.muted(from.getUniqueId())) {
+            plugin.punish.tellMuted(from);
+            return;
+        }
         String prev = lastPm.get(from.getUniqueId());
         if (prev != null && prev.equalsIgnoreCase(message) && !from.hasPermission("smpcore.chat.bypass")) {
             Msg.send(from, text("duplicate"));
@@ -454,7 +469,7 @@ public final class ChatModule implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent e) {
         UUID id = e.getPlayer().getUniqueId();
-        lastSent.remove(id);
+        legacyFormat.remove(id);   // lastSent stays (cleanup() prunes it), so a relog keeps the chat cooldown
         lastMsg.remove(id);
         pendingStamp.remove(id);
         lastPm.remove(id);

@@ -134,6 +134,7 @@ public final class Menus {
         return new ToggleMenu(plugin, p, "Chat Moderation", List.of(
                 new ToggleMenu.Toggle(Material.WRITABLE_BOOK, "Chat moderation", "chat.enabled", "Master switch."),
                 new ToggleMenu.Toggle(Material.OAK_SIGN, "Chat format", "chat.format.enabled", "Use the format from config.yml."),
+                new ToggleMenu.Toggle(Material.BOOK, "Vanilla chat style", "chat.format.vanilla", "On: <name> message like vanilla, head kept. Off: custom format."),
                 new ToggleMenu.Toggle(Material.CLOCK, "Cooldown", "chat.cooldown.enabled", "Delay between messages."),
                 new ToggleMenu.Toggle(Material.PAPER, "Duplicate protection", "chat.duplicate.enabled", "Blocks the same message twice in a row."),
                 new ToggleMenu.Toggle(Material.NAME_TAG, "Mentions", "chat.mentions.enabled", "@name highlight with a sound."),
@@ -383,38 +384,89 @@ public final class Menus {
         }
     }
 
-    /** Random TP settings: switch, radius, and a test button. */
+    /** Random TP settings: switches, radius range, glide settings and a test button. */
     public static final class RandomTp extends Gui {
         private final Supplier<Gui> parent;
 
         public RandomTp(SMPCore plugin, Player viewer, Supplier<Gui> parent) {
-            super(plugin, viewer, 4, "Random TP");
+            super(plugin, viewer, 5, "Random TP");
             this.parent = parent;
+        }
+
+        @Override protected Material accent() {
+            return Material.LIGHT_BLUE_STAINED_GLASS_PANE;
+        }
+
+        /** Saves and lets the module drop spots it found for the old radius. */
+        private void changed() {
+            save();
+            plugin.randomTp.settingsChanged();
+            refresh();
+        }
+
+        private void toggle(int slot, Material icon, String label, String path, String desc) {
+            boolean on = cfg().getBoolean(path);
+            List<String> lore = new ArrayList<>();
+            lore.add(Theme.c(Theme.DIM, desc));
+            lore.addAll(Lore.toggle(on));
+            set(slot, Items.of(icon).name(label).lore(lore).glow(on).build(), e -> {
+                if (e.isRightClick()) cfg().set(path, false);
+                else if (e.isLeftClick()) cfg().set(path, true);
+                else return;
+                changed();
+            });
         }
 
         @Override protected void build() {
             border();
             backButton(parent);
-            int radius = plugin.getConfig().getInt("random-tp.radius", 5000);
-            toggleButton(11, Material.LEVER, "Random TP", "random-tp.enabled", "Random spot for new players.");
-            toggleButton(22, Material.RED_BED, "Random spawn on death", "random-tp.respawn.enabled", "Respawn at a random spot (without a bed).");
+            int radius = cfg().getInt("random-tp.radius", 5000);
+            int min = cfg().getInt("random-tp.min-radius", 0);
+            toggle(10, Material.LEVER, "Random TP", "random-tp.enabled", "Random spot for new players.");
+            toggle(11, Material.RED_BED, "Random spawn on death", "random-tp.respawn.enabled", "Respawn at a random spot (without a bed).");
             set(13, Items.of(Material.COMPASS).name("Radius")
                     .lore(Theme.c(Theme.DIM, "Now: ") + Theme.yellow(radius) + Theme.c(Theme.DIM, " blocks"),
                             Theme.c(Theme.MID, "Furthest a player can be sent."),
                             Lore.inc(), Lore.dec(), Theme.yellow("Shift") + " " + Theme.c(Theme.DIM, "Change by 200")).build(), e -> {
                 int step = e.isShiftClick() ? 200 : 500;
-                int now = plugin.getConfig().getInt("random-tp.radius", 5000);
+                int now = cfg().getInt("random-tp.radius", 5000);
                 if (e.isLeftClick()) now += step;
                 else if (e.isRightClick()) now -= step;
                 else return;
-                plugin.getConfig().set("random-tp.radius", Math.max(100, Math.min(now, 1_000_000)));
-                plugin.saveConfig();
-                refresh();
+                cfg().set("random-tp.radius", Math.max(100, Math.min(now, 1_000_000)));
+                changed();
             });
-            set(15, Items.of(Material.ENDER_PEARL).name(Theme.green("Test it"))
+            set(14, Items.of(Material.RECOVERY_COMPASS).name("Minimum radius")
+                    .lore(Theme.c(Theme.DIM, "Now: ") + Theme.yellow(min) + Theme.c(Theme.DIM, " blocks"),
+                            Theme.c(Theme.MID, "Closest a player can land to the centre."),
+                            Lore.inc(), Lore.dec(), Theme.yellow("Shift") + " " + Theme.c(Theme.DIM, "Change by 50")).build(), e -> {
+                int step = e.isShiftClick() ? 50 : 100;
+                int now = cfg().getInt("random-tp.min-radius", 0);
+                if (e.isLeftClick()) now += step;
+                else if (e.isRightClick()) now -= step;
+                else return;
+                int max = cfg().getInt("random-tp.radius", 5000) - 50;
+                cfg().set("random-tp.min-radius", Math.max(0, Math.min(now, max)));
+                changed();
+            });
+            set(16, Items.of(Material.ENDER_PEARL).name(Theme.green("Test it"))
                     .lore(Theme.c(Theme.DIM, "Sends you to a random spot now."), Lore.left() + " " + Lore.key(true) + " " + Theme.c(Theme.DIM, "to Teleport")).build(), e -> {
                 viewer.closeInventory();
                 plugin.randomTp.teleport(viewer, true);
+            });
+            boolean glide = cfg().getBoolean("random-tp.glide.enabled", true);
+            set(22, Items.of(Material.ELYTRA).name("Glide Settings")
+                    .lore(Theme.c(Theme.DIM, "Drop from the sky and glide down."),
+                            Theme.c(Theme.DIM, "Height, landing, particles, sounds, titles."),
+                            Lore.state(glide),
+                            Lore.left() + " " + Lore.key(true) + " " + Theme.c(Theme.DIM, "to Open"),
+                            Lore.right() + " " + Lore.key(false) + " " + Theme.c(Theme.DIM, "to Disable")).glow(glide).build(), e -> {
+                if (e.isRightClick()) {
+                    cfg().set("random-tp.glide.enabled", false);
+                    changed();
+                } else if (e.isLeftClick()) {
+                    new GlideMenu(plugin, viewer, () -> new RandomTp(plugin, viewer, parent)).open();
+                }
             });
         }
     }

@@ -21,6 +21,10 @@ public final class ChatCommands implements TabExecutor {
         this.chat = chat;
     }
 
+    private boolean hidden(Player target, Player viewer) {
+        return plugin.staff.isVanished(target) && !plugin.staff.canSeeVanished(viewer);
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (!(sender instanceof Player p)) {
@@ -33,7 +37,7 @@ public final class ChatCommands implements TabExecutor {
                 return true;
             }
             Player t = chat.replyTarget(p);
-            if (t == null) {
+            if (t == null || hidden(t, p)) {
                 Msg.send(p, chat.message("pm-nobody"));
                 return true;
             }
@@ -45,7 +49,7 @@ public final class ChatCommands implements TabExecutor {
             return true;
         }
         Player t = Bukkit.getPlayer(args[0]);
-        if (t != null && plugin.staff.isVanished(t) && !plugin.staff.canSeeVanished(p)) t = null;
+        if (t != null && hidden(t, p)) t = null;
         if (t == null) {
             Msg.send(p, chat.message("pm-offline"));
             return true;
@@ -59,6 +63,7 @@ public final class ChatCommands implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (args.length == 1 && cmd.getName().equalsIgnoreCase("msg")) {
             for (Player p : Bukkit.getOnlinePlayers()) {
+                if (sender instanceof Player v && hidden(p, v)) continue;
                 if (p.getName().toLowerCase().startsWith(args[0].toLowerCase())) out.add(p.getName());
             }
         }

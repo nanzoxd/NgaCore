@@ -46,6 +46,7 @@ public final class BanAnimation {
 
     /** Plays the slam on an online player, then runs {@code then} (the kick) on the main thread. */
     public void play(Player p, Runnable then) {
+        if (!p.isOnline()) return;   // e.g. death ban caused by a combat logout
         double height = Math.max(4, plugin.getConfig().getDouble("tempban.animation.height", 12));
         float scale = (float) Math.max(2, plugin.getConfig().getDouble("tempban.animation.scale", 5));
         int windup = Math.max(0, plugin.getConfig().getInt("tempban.animation.windup-ticks", 14));

@@ -28,8 +28,8 @@ public final class SmpCommand implements TabExecutor {
         }
         switch (a[0].toLowerCase()) {
             case "reload" -> {
-                plugin.reload();
-                Msg.send(s, Theme.green("Reloaded") + " config and bans.");
+                if (plugin.reload()) Msg.send(s, Theme.green("Reloaded") + " config and bans.");
+                else Msg.send(s, Theme.red("config.yml has a YAML error, nothing was reloaded. See the console."));
             }
             case "itemban" -> itemBan(s, a);
             case "grace" -> grace(s, a);
