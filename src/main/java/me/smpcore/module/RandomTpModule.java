@@ -607,6 +607,10 @@ public final class RandomTpModule implements Listener {
             return;
         }
         boolean gl = useGlide && glide.canGlide(p);
+        if (useGlide && !gl && tell) {
+            String why = glide.whyNot(p);
+            if (why != null) Msg.send(p, Theme.red(why));
+        }
         Location dest = gl ? glide.launchPoint(p, spot) : spot;
         if (p.isInsideVehicle()) p.leaveVehicle();
         if (gl) glide.protect(p, 12_000);   // a failed launch must never end in a fatal fall

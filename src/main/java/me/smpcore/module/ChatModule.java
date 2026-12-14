@@ -56,7 +56,6 @@ public final class ChatModule implements Listener {
     private final Map<UUID, Long> pendingStamp = new ConcurrentHashMap<>();
     private final Map<UUID, String> lastMsg = new ConcurrentHashMap<>();
     private final Map<UUID, String> lastPm = new ConcurrentHashMap<>();
-    private final Map<UUID, Long> mentioned = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> replyTo = new ConcurrentHashMap<>();
     private final Map<UUID, double[]> combat = new ConcurrentHashMap<>();
     private final Map<UUID, Hit> lastHit = new ConcurrentHashMap<>();
@@ -85,10 +84,22 @@ public final class ChatModule implements Listener {
         return v == null ? "" : v;
     }
 
+    /** Opening tag of the @mention gradient (chat.mentions.colors, default #63CEFF #D2EFFF #63CEFF). */
+    private String mentionGradient() {
+        StringBuilder b = new StringBuilder("<gradient");
+        int n = 0;
+        for (String col : c().getStringList("chat.mentions.colors")) {
+            if (col != null && col.trim().matches("#[0-9a-fA-F]{6}")) {
+                b.append(':').append(col.trim());
+                n++;
+            }
+        }
+        if (n < 2) return "<gradient:#63CEFF:#D2EFFF:#63CEFF>";
+        return b.append('>').toString();
+    }
+
     private void cleanup() {
         long now = System.currentTimeMillis();
-        long window = (long) (c().getDouble("chat.mentions.window-seconds", 60) * 1000);
-        mentioned.values().removeIf(t -> now - t > window);
         lastSent.values().removeIf(t -> now - t > 60_000);
     }
 
@@ -181,8 +192,10 @@ public final class ChatModule implements Listener {
                 }
             }
             if (c().getBoolean("chat.caps.enabled")) {
+                // @names are left out of the check and never lowercased
+                String scan = MENTION.matcher(plain).replaceAll("");
                 int letters = 0, upper = 0;
-                for (char ch : plain.toCharArray()) {
+                for (char ch : scan.toCharArray()) {
                     if (Character.isLetter(ch)) {
                         letters++;
                         if (Character.isUpperCase(ch)) upper++;
@@ -191,7 +204,15 @@ public final class ChatModule implements Listener {
                 if (letters > 0 && letters >= c().getInt("chat.caps.min-length", 8)
                         && upper * 100 / letters > c().getInt("chat.caps.max-percent", 70)) {
                     if (!safe()) {
-                        plain = plain.toLowerCase();
+                        StringBuilder low = new StringBuilder();
+                        java.util.regex.Matcher mm = MENTION.matcher(plain);
+                        int last = 0;
+                        while (mm.find()) {
+                            low.append(plain.substring(last, mm.start()).toLowerCase()).append(mm.group());
+                            last = mm.end();
+                        }
+                        low.append(plain.substring(last).toLowerCase());
+                        plain = low.toString();
                         msg = Component.text(plain);
                     }
                 }
@@ -203,27 +224,16 @@ public final class ChatModule implements Listener {
         pendingStamp.put(id, now);
 
         if (!safe() && c().getBoolean("chat.mentions.enabled")) {
-            Set<Player> notify = new LinkedHashSet<>();
-            long window = (long) (c().getDouble("chat.mentions.window-seconds", 60) * 1000);
-            TextColor blue = TextColor.fromHexString(Theme.BLUE);
-            msg = msg.replaceText(TextReplacementConfig.builder().match(MENTION).replacement((mr, b) -> {
+            // every @name of an online player is coloured in EVERY message, no sound, no cooldown, not bold
+            String grad = mentionGradient();
+            msg = msg.replaceText(TextReplacementConfig.builder().match(MENTION).replacement((mr, bld) -> {
                 Player t = null;
                 for (Player o : Bukkit.getOnlinePlayers()) {
                     if (o.getName().equalsIgnoreCase(mr.group(1))) t = o;
                 }
-                if (t == null) return b;
-                Long last = mentioned.get(t.getUniqueId());
-                if (!t.equals(p) && (last == null || System.currentTimeMillis() - last > window)) {
-                    notify.add(t);
-                    mentioned.put(t.getUniqueId(), System.currentTimeMillis());
-                }
-                return b.content("@" + t.getName()).color(blue).decorate(TextDecoration.BOLD);
+                if (t == null) return bld;
+                return Theme.MM.deserialize(grad + "@" + t.getName() + "</gradient>");
             }).build());
-            if (!notify.isEmpty()) {
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    for (Player t : notify) if (t.isOnline()) Msg.cfgSound(t, "chat.sounds.mention");
-                });
-            }
         }
         if (!safe()) e.message(msg);
 
@@ -473,7 +483,6 @@ public final class ChatModule implements Listener {
         lastMsg.remove(id);
         pendingStamp.remove(id);
         lastPm.remove(id);
-        mentioned.remove(id);
         replyTo.remove(id);
         combat.remove(id);
         lastHit.remove(id);
@@ -555,9 +564,7 @@ public final class ChatModule implements Listener {
     }
 
     private Component name(Player p, String hex) {
-        // vanilla death messages use the team colour when there is one, otherwise our colour
-        Team t = teamOf(p);
-        Component base = hasTeamColor(t) ? Component.text(p.getName()) : Component.text(p.getName(), TextColor.fromHexString(hex));
+        Component base = Component.text(p.getName(), TextColor.fromHexString(hex));
         Component n = shown(p, base).hoverEvent(HoverEvent.showText(stats(p)));
         return c().getBoolean("chat.heads.deaths", true) ? Component.text().append(head(p)).append(n).build() : n;
     }
@@ -585,7 +592,7 @@ public final class ChatModule implements Listener {
             Entity d = be.getDamager();
             if (d instanceof Projectile pr && pr.getShooter() instanceof Entity s) d = s;
             if (d instanceof Player pl && !pl.equals(v)) killer = pl;
-            else if (!(d instanceof Player)) mob = Theme.pretty(d.getType().getKey().getKey()).toLowerCase();
+            else if (!(d instanceof Player)) mob = Theme.pretty(d.getType().getKey().getKey());
             weapon = weaponOf(be.getDamager());
         }
         String killerName = killer == null ? null : killer.getName();
@@ -602,44 +609,46 @@ public final class ChatModule implements Listener {
             weapon = h.weapon();
         }
 
-        Component icon = Component.text(c().getString("chat.death-messages.kill-icon", "⚔") + " ",
-                TextColor.fromHexString(Theme.RED));
-        Component result;
+        // every death reads "<victim> slain by <killer>": victim and killer have their own colour, no icons
+        String deadHex = hex(c().getString("chat.death-messages.victim-color", "#ff1919"), "#ff1919");
+        String slayerHex = hex(c().getString("chat.death-messages.killer-color", "#66ff66"), "#66ff66");
+        Component by;
         if (killerName != null) {
-            Component kn = killer != null ? name(killer, Theme.ORANGE)
-                    : Component.text(killerName, TextColor.fromHexString(Theme.ORANGE));
-            boolean doomed = recent && (cause.equals("FALL") || cause.equals("VOID"));
-            result = Component.text().append(icon).append(name(v, Theme.BLUE))
-                    .append(gray(doomed ? " was doomed to fall by " : " was slain by ")).append(kn)
-                    .append(using(weapon)).build();
+            by = killer != null ? name(killer, slayerHex) : Component.text(killerName, TextColor.fromHexString(slayerHex));
         } else if (mob != null) {
-            result = Component.text().append(name(v, Theme.RED)).append(gray(" was killed by " + mob)).append(using(weapon)).build();
+            by = Component.text(mob, TextColor.fromHexString(slayerHex));
         } else {
-            result = Component.text().append(name(v, Theme.RED)).append(gray(" " + causeText(cause))).build();
+            by = Component.text(causeText(cause), TextColor.fromHexString(slayerHex));
         }
+        Component result = Component.text().append(name(v, deadHex)).append(gray(" slain by ")).append(by).build();
         e.deathMessage(result);
         combat.remove(v.getUniqueId());
         lastHit.remove(v.getUniqueId());
     }
 
+    private static String hex(String v, String def) {
+        return v != null && v.trim().matches("#[0-9a-fA-F]{6}") ? v.trim() : def;
+    }
+
+    /** What follows "slain by" when no player or mob did it. */
     private static String causeText(String cause) {
         return switch (cause) {
-            case "FALL" -> "fell from a high place";
-            case "FIRE", "FIRE_TICK", "LAVA", "HOT_FLOOR", "MELTING" -> "burned to death";
-            case "DROWNING" -> "drowned";
-            case "VOID" -> "fell into the void";
-            case "SUFFOCATION" -> "suffocated in a wall";
-            case "STARVATION" -> "starved to death";
-            case "BLOCK_EXPLOSION", "ENTITY_EXPLOSION" -> "was blown up";
-            case "LIGHTNING" -> "was struck by lightning";
-            case "POISON" -> "was poisoned";
-            case "WITHER" -> "withered away";
-            case "MAGIC" -> "was killed by magic";
-            case "CONTACT" -> "was pricked to death";
-            case "FLY_INTO_WALL" -> "flew into a wall";
-            case "FREEZE" -> "froze to death";
-            case "CRAMMING" -> "was squished";
-            default -> "died";
+            case "FALL" -> "falling";
+            case "FIRE", "FIRE_TICK", "LAVA", "HOT_FLOOR", "MELTING" -> "fire";
+            case "DROWNING" -> "drowning";
+            case "VOID" -> "the void";
+            case "SUFFOCATION" -> "suffocation";
+            case "STARVATION" -> "starvation";
+            case "BLOCK_EXPLOSION", "ENTITY_EXPLOSION" -> "an explosion";
+            case "LIGHTNING" -> "lightning";
+            case "POISON" -> "poison";
+            case "WITHER" -> "the wither effect";
+            case "MAGIC" -> "magic";
+            case "CONTACT" -> "a cactus";
+            case "FLY_INTO_WALL" -> "a wall";
+            case "FREEZE" -> "freezing";
+            case "CRAMMING" -> "cramming";
+            default -> "something";
         };
     }
 }

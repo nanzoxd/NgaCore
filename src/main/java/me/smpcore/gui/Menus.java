@@ -137,7 +137,7 @@ public final class Menus {
                 new ToggleMenu.Toggle(Material.BOOK, "Vanilla chat style", "chat.format.vanilla", "On: <name> message like vanilla, head kept. Off: custom format."),
                 new ToggleMenu.Toggle(Material.CLOCK, "Cooldown", "chat.cooldown.enabled", "Delay between messages."),
                 new ToggleMenu.Toggle(Material.PAPER, "Duplicate protection", "chat.duplicate.enabled", "Blocks the same message twice in a row."),
-                new ToggleMenu.Toggle(Material.NAME_TAG, "Mentions", "chat.mentions.enabled", "@name highlight with a sound."),
+                new ToggleMenu.Toggle(Material.NAME_TAG, "Mentions", "chat.mentions.enabled", "@name highlight in chat."),
                 new ToggleMenu.Toggle(Material.ANVIL, "Caps filter", "chat.caps.enabled", "Lowercases shouting."),
                 new ToggleMenu.Toggle(Material.IRON_CHAIN, "Link filter", "chat.links.enabled", "Blocks links."),
                 new ToggleMenu.Toggle(Material.BARRIER, "Blocked words", "chat.blocked-words.enabled", "Word list lives in config.yml."),

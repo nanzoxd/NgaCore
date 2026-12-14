@@ -48,6 +48,8 @@ public final class GlideMenu extends Gui {
         cycle(12, Material.PHANTOM_MEMBRANE, "Landing", "landing.mode", GlideModule.LANDING_MODES, "SLOW_FALL");
         toggle(13, Material.IRON_BOOTS, "Double-sneak landing", "double-sneak.enabled", "Double-tap sneak to land.");
         particles(14);
+        speed(20);
+        toggle(24, Material.TOTEM_OF_UNDYING, "Glide on respawn", "on-respawn", "Off = respawn on the ground at a random spot.");
         toggle(15, Material.NOTE_BLOCK, "Sounds", "sounds.enabled", "All glide sounds.");
         set(16, Items.of(Material.NAME_TAG).name("Titles")
                 .lore(Theme.c(Theme.DIM, "Intro titles, glint and landing title."), Lore.open()).build(),
@@ -88,6 +90,25 @@ public final class GlideMenu extends Gui {
             else if (e.isRightClick()) now -= d;
             else return;
             cfg().set(GlideModule.BASE + key, Math.max(min, Math.min(max, now)));
+            changed();
+        });
+    }
+
+    /** Top glide speed in blocks per tick: left +0.1, right -0.1, shift x5, Q = default. */
+    private void speed(int slot) {
+        double v = cfg().getDouble(GlideModule.BASE + "max-speed", 1.0);
+        set(slot, Items.of(Material.SUGAR).name("Max speed")
+                .lore(Theme.c(Theme.DIM, "Lower = slower, calmer glide."),
+                        Lore.value("Now", String.format(java.util.Locale.ROOT, "%.1f (%.0f blocks/s)", v, v * 20)),
+                        Lore.inc(), Lore.dec(), Lore.shift("x5"),
+                        Theme.yellow("Q") + " " + Theme.c(Theme.DIM, "Reset")).build(), e -> {
+            double now = cfg().getDouble(GlideModule.BASE + "max-speed", 1.0);
+            double d = 0.1 * (e.isShiftClick() ? 5 : 1);
+            if (isDrop(e.getClick())) now = 1.0;
+            else if (e.isLeftClick()) now += d;
+            else if (e.isRightClick()) now -= d;
+            else return;
+            cfg().set(GlideModule.BASE + "max-speed", Math.round(Math.max(0.3, Math.min(3.0, now)) * 10) / 10.0);
             changed();
         });
     }

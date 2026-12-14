@@ -76,7 +76,7 @@ public final class GlideModule implements Listener {
             Spec introTitle, Spec introStarted,
             boolean landedOn, Spec landedTitle, int landedStay,
             boolean glint, int glintTicks,
-            Map<String, Snd> snd, Title[] countTitles) {}
+            Map<String, Snd> snd, Title[] countTitles, double maxSpeed) {}
 
     /** One configured sound, built once. */
     private record Snd(String name, float volume, float pitch, Sound base) {}
@@ -240,7 +240,7 @@ public final class GlideModule implements Listener {
         set = new Settings(
                 c.getBoolean(b + "enabled", true),
                 clamp(c.getInt(b + "height", 110), 20, 300),
-                clamp(c.getDouble(b + "push", 0.9), 0.0, 3.0),
+                clamp(c.getDouble(b + "push", 0.5), 0.0, 3.0),
                 c.getBoolean(b + "on-join", true),
                 c.getBoolean(b + "on-respawn", true),
                 c.getBoolean(b + "double-sneak.enabled", true),
@@ -273,7 +273,8 @@ public final class GlideModule implements Listener {
                 glint,
                 sweep,
                 loadSounds(c, b + "sounds."),
-                countTitles(countSecs));
+                countTitles(countSecs),
+                clamp(c.getDouble(b + "max-speed", 1.0), 0.0, 5.0));
     }
 
     private static Component parseQuiet(String mm) {
@@ -377,8 +378,14 @@ public final class GlideModule implements Listener {
 
     /** Only players who can actually fall get the glide (not creative flyers or spectators). */
     public boolean canGlide(Player p) {
-        GameMode m = p.getGameMode();
-        return set.enabled() && (m == GameMode.SURVIVAL || m == GameMode.ADVENTURE);
+        return set.enabled() && p.getGameMode() != GameMode.SPECTATOR;   // creative glides too, like GlideLaunch
+    }
+
+    /** Why this player can't glide (shown by the Test button), or null when they can. */
+    public String whyNot(Player p) {
+        if (!set.enabled()) return "The glide is turned off. Switch it on in the Glide menu.";
+        if (p.getGameMode() == GameMode.SPECTATOR) return "Spectators can't glide.";
+        return null;
     }
 
     /** The spot in the air above a safe ground spot. {@code spot.getY()} is the feet height on the ground. */
@@ -576,6 +583,12 @@ public final class GlideModule implements Listener {
 
         if (!p.isGliding()) p.setGliding(true); // the server clears the pose for players without an elytra
         p.setFallDistance(0f);
+        // speed cap: the client flies the elytra, so measure the real movement and slow the player down when it gets too fast
+        double max = s.maxSpeed();
+        if (max > 0 && ses.ticks > 1) {
+            double sp = Math.sqrt(ses.dx * ses.dx + ses.dy * ses.dy + ses.dz * ses.dz);
+            if (sp > max) p.setVelocity(new Vector(ses.dx, ses.dy, ses.dz).multiply(max / sp));
+        }
         return null;
     }
 
@@ -811,7 +824,7 @@ public final class GlideModule implements Listener {
     public void onGameMode(PlayerGameModeChangeEvent e) {
         if (sessions.isEmpty()) return;
         GameMode m = e.getNewGameMode();
-        if (m == GameMode.SPECTATOR || m == GameMode.CREATIVE) stop(e.getPlayer(), Reason.DEATH);
+        if (m == GameMode.SPECTATOR) stop(e.getPlayer(), Reason.DEATH);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

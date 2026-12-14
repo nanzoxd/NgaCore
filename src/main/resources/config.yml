@@ -223,7 +223,8 @@ random-tp:
   glide:
     enabled: true                # false = plain teleport, no glide
     height: 110                  # blocks above the landing spot where the glide starts (20-300)
-    push: 0.9                    # first push forward, blocks per tick
+    push: 0.5                    # first push forward, blocks per tick (lower = gentler start)
+    max-speed: 1.0               # top speed while gliding, blocks per tick (1.0 = 20 blocks/s). 0 = no limit
     on-join: true                # glide on the first join
     on-respawn: true             # glide after a random respawn (random-tp.respawn.enabled)
     duration-limit-seconds: 0    # 0 = never forced down
@@ -445,14 +446,14 @@ chat:
   caps: { enabled: true, min-length: 8, max-percent: 70 }
   links: { enabled: false }
   blocked-words: { enabled: true, action: CENSOR, words: [] }   # action: CANCEL or CENSOR
-  mentions: { enabled: true, window-seconds: 60 }
+  mentions: { enabled: true, colors: ["#63CEFF", "#D2EFFF", "#63CEFF"] }   # @name of an online player: gradient, not bold, no sound, in every message
   private-messages: { enabled: true }
   join-leave: { enabled: true, old-style: false }   # false = [+] / [-]   true = the old arrows → / ←  (toggle in /smp, Chat)
   # Player head next to names. Needs a Minecraft 1.21.9+ server AND client (older clients just see no head).
   heads: { enabled: true, deaths: true, in-chat: true }   # in-chat: false = no head in normal chat lines (join / leave / deaths keep it)
   # Shows the tag of the "Teams" plugin in chat. It follows Teams' own display.chat settings (show tag / name, small caps, owner crown).
   team-tag: { enabled: true, owner-rank-text: "Owner" }
-  death-messages: { enabled: true, combat-window-seconds: 10, kill-icon: "⚔" }
+  death-messages: { enabled: true, combat-window-seconds: 10, victim-color: "#ff1919", killer-color: "#66ff66" }   # every death reads: <victim> slain by <killer>
   hide-advancements: true
   messages:
     cooldown: "<#9babc7>Slow down <#FF7659><time>s</#FF7659> left."
@@ -469,7 +470,6 @@ chat:
     join-bracket: "<#5AFB5E>[+] <phead><white><player></white> joined"
     leave-bracket: "<#FF1919>[-] <phead><white><player></white> left"
   sounds:
-    mention:         { sound: "block.note_block.chime", volume: 1.0, pitch: 1.6 }
     private-message: { sound: "block.note_block.bell",  volume: 1.0, pitch: 1.4 }
     pm-sent:         { sound: "block.note_block.bell",  volume: 0.4, pitch: 1.9 }
     blocked:         { sound: "block.vault.insert_item_fail", volume: 1.0, pitch: 1.0 }
