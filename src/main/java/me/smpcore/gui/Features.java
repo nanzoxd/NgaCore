@@ -171,7 +171,8 @@ public final class Features {
                 sw(Category.WORLD, Material.ARMOR_STAND, "Armor Stand Arms", "New armor stands get arms.", "armor-stand-arms"),
                 sw(Category.WORLD, Material.CHEST, "Immortal Death Drops", "Death drops never despawn or burn.", "immortal-death-drops"),
                 sw(Category.WORLD, Material.FIRE_CHARGE, "Ban Explosives", "TNT, creepers, crystals and anchors do nothing.", "ban-explosives"),
-                sw(Category.WORLD, Material.BUCKET, "Ban Draining", "Buckets can't pick up water or lava.", "ban-draining"),
+                sw(Category.WORLD, Material.BUCKET, "Ban Bucket Draining", "Buckets can't pick up water or lava.", "ban-draining"),
+                sw(Category.WORLD, Material.COBWEB, "Ban Block Draining", "Blocks (cobweb, stone...) can't be placed in water to remove it.", "ban-block-draining"),
                 sw(Category.WORLD, Material.BEDROCK, "Void Protection", "Players who fall into the void are lifted back up.", "void-protection"),
                 sw(Category.WORLD, Material.COBWEB, "Cobweb Decay", "Placed cobwebs disappear after a few seconds.", "cobweb-decay"),
                 // Util

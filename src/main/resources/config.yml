@@ -282,7 +282,7 @@ random-tp:
 
 # ── Death effects (/smp -> Util -> Death Effects) ─────────────
 # Sounds, particles and fireworks where a player dies. Only players within "radius" blocks hear and see it.
-# preset: one of the names below or RANDOM. Test one with /smp deatheffect <preset>.
+# preset: one of the names below, SOUL_RISE (built-in head animation) or RANDOM. Test one with /smp deatheffect <preset>.
 # A step can have: sound (volume, pitch), particle (count, spread, speed, height, block), firework (list of colours,
 # fade, shape BALL|BALL_LARGE|STAR|BURST|CREEPER, flicker, trail) and delay (ticks). Add your own presets freely.
 death-effects:
@@ -453,7 +453,7 @@ chat:
   heads: { enabled: true, deaths: true, in-chat: true }   # in-chat: false = no head in normal chat lines (join / leave / deaths keep it)
   # Shows the tag of the "Teams" plugin in chat. It follows Teams' own display.chat settings (show tag / name, small caps, owner crown).
   team-tag: { enabled: true, owner-rank-text: "Owner" }
-  death-messages: { enabled: true, combat-window-seconds: 10, victim-color: "#ff1919", killer-color: "#66ff66" }   # every death reads: <victim> slain by <killer>
+  death-messages: { enabled: true, combat-window-seconds: 10, victim-color: "#ff1919", killer-color: "#66ff66" }   # player kills read: <victim> slain by <killer>; other deaths stay vanilla
   hide-advancements: true
   messages:
     cooldown: "<#9babc7>Slow down <#FF7659><time>s</#FF7659> left."
@@ -590,7 +590,10 @@ tweaks:
   player-head-drop: false
   head-chance: 1.0
   ban-explosives: false
-  ban-draining: false
+  ban-draining: false             # switch 1: buckets can't pick up water or lava
+  ban-block-draining: false       # switch 2: placing a block (cobweb, stone...) into water to remove it is blocked
+  drain-owner-seconds: 60         # placed water: only the placer can take it for this long, then anyone can (0 = never tracked, always blocked)
+  drain-message: "Draining is not allowed in this server."   # shown to the player (action bar) on either block
   void-protection: false
   cobweb-decay: false
   cobweb-seconds: 10

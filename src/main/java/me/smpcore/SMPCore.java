@@ -192,6 +192,7 @@ public final class SMPCore extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (deathEffects != null) deathEffects.shutdown();
         // without our listeners an open menu would let its items be taken
         for (org.bukkit.entity.Player p : getServer().getOnlinePlayers()) {
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof me.smpcore.gui.Gui) p.closeInventory();

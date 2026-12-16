@@ -1,6 +1,9 @@
 package me.smpcore.module;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import me.smpcore.SMPCore;
 import me.smpcore.util.Msg;
@@ -35,6 +38,7 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerEditBookEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -49,6 +53,7 @@ public final class MoreTweaksModule implements Listener {
     public MoreTweaksModule(SMPCore plugin) {
         this.plugin = plugin;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tickVoid, 20L, 10L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::cleanOwnWater, 600L, 600L);
     }
 
     private boolean on(String key) {
@@ -125,9 +130,95 @@ public final class MoreTweaksModule implements Listener {
         return "Ender pearls are " + Theme.red("banned") + ". " + Theme.c(Theme.DIM, "You can still keep them.");
     }
 
-    @EventHandler(ignoreCancelled = true)
+    // ---------------------------------------------------------------- anti drain
+
+    private void drainMsg(Player p) {
+        String m = plugin.getConfig().getString("tweaks.drain-message", "Draining is not allowed in this server.");
+        Msg.bar(p, Theme.red(m));
+    }
+
+    // Water a player placed with a bucket: only that player may take it back for tweaks.drain-owner-seconds, then anyone can.
+    private record WaterKey(UUID world, int x, int y, int z) {
+        static WaterKey of(org.bukkit.block.Block b) {
+            return new WaterKey(b.getWorld().getUID(), b.getX(), b.getY(), b.getZ());
+        }
+    }
+
+    private record OwnWater(UUID owner, long placedAt) {}
+
+    private final Map<WaterKey, OwnWater> ownWater = new HashMap<>();
+
+    private long ownMillis() {
+        return Math.max(0, plugin.getConfig().getLong("tweaks.drain-owner-seconds", 60)) * 1000L;
+    }
+
+    /** Forget spots where the water is gone. Expired entries stay (anyone may drain them) until the water is taken. */
+    private void cleanOwnWater() {
+        ownWater.entrySet().removeIf(en -> {
+            WaterKey k = en.getKey();
+            World w = Bukkit.getWorld(k.world());
+            if (w == null) return true;
+            if (!w.isChunkLoaded(k.x() >> 4, k.z() >> 4)) return false;
+            return w.getBlockAt(k.x(), k.y(), k.z()).getType() != Material.WATER;
+        });
+    }
+
+    /** Remember who placed a water source (all water and mob buckets). */
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onWaterPlaced(PlayerBucketEmptyEvent e) {
+        if (ownMillis() <= 0) return;
+        Material b = e.getBucket();
+        if (b != Material.WATER_BUCKET && !b.name().endsWith("_FISH_BUCKET") && b != Material.COD_BUCKET
+                && b != Material.SALMON_BUCKET && b != Material.AXOLOTL_BUCKET && b != Material.TADPOLE_BUCKET) return;
+        ownWater.put(WaterKey.of(e.getBlock()), new OwnWater(e.getPlayer().getUniqueId(), System.currentTimeMillis()));
+    }
+
+    /**
+     * Placed water is protected for drain-owner-seconds: only the player who placed it can take it back.
+     * After that anyone can remove it. Water we never saw being placed (natural water, lava) stays protected.
+     */
+    private boolean mayDrain(Player p, org.bukkit.block.Block b) {
+        long keep = ownMillis();
+        if (keep <= 0) return false;
+        WaterKey k = WaterKey.of(b);
+        OwnWater w = ownWater.get(k);
+        if (w == null) return false;
+        if (System.currentTimeMillis() - w.placedAt() > keep) return true;
+        return w.owner().equals(p.getUniqueId());
+    }
+
+    /** Switch 1 (tweaks.ban-draining): a bucket can't pick up water or lava, except water a player placed: only the placer for 60 s, anyone after that. */
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGH, ignoreCancelled = true)
     public void onBucket(PlayerBucketFillEvent e) {
-        if (on("ban-draining") && !bypass(e.getPlayer())) e.setCancelled(true);
+        if (!on("ban-draining") || bypass(e.getPlayer())) return;
+        if (mayDrain(e.getPlayer(), e.getBlock())) {
+            ownWater.remove(WaterKey.of(e.getBlock()));
+            return;
+        }
+        e.setCancelled(true);
+        drainMsg(e.getPlayer());
+    }
+
+    /** True when the block holds water that a normal block placement would wipe out. */
+    private static boolean holdsWater(org.bukkit.block.BlockState s) {
+        Material t = s.getType();
+        if (t == Material.WATER || t == Material.BUBBLE_COLUMN || t == Material.SEAGRASS
+                || t == Material.TALL_SEAGRASS || t == Material.KELP || t == Material.KELP_PLANT) return true;
+        return s.getBlockData() instanceof org.bukkit.block.data.Waterlogged w && w.isWaterlogged();
+    }
+
+    /**
+     * Switch 2 (tweaks.ban-block-draining): placing a block (cobweb, stone, ...) into water removes the water,
+     * which is draining too. Waterloggable blocks (slabs, stairs, fences...) keep the water, so they stay allowed.
+     */
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGH, ignoreCancelled = true)
+    public void onDrainPlace(BlockPlaceEvent e) {
+        if (!on("ban-block-draining") || bypass(e.getPlayer())) return;
+        if (!holdsWater(e.getBlockReplacedState())) return;
+        if (mayDrain(e.getPlayer(), e.getBlock())) return;
+        if (e.getBlockPlaced().getBlockData() instanceof org.bukkit.block.data.Waterlogged w && w.isWaterlogged()) return;
+        e.setCancelled(true);
+        drainMsg(e.getPlayer());
     }
 
     @EventHandler(ignoreCancelled = true)

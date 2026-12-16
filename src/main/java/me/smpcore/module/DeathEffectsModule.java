@@ -36,12 +36,19 @@ public final class DeathEffectsModule implements Listener {
 
     private final SMPCore plugin;
 
+    private final SoulRise soulRise;
+
     public DeathEffectsModule(SMPCore plugin) {
         this.plugin = plugin;
+        this.soulRise = new SoulRise(plugin);
     }
 
     public boolean enabled() {
         return plugin.getConfig().getBoolean("death-effects.enabled", false);
+    }
+
+    public void shutdown() {
+        soulRise.shutdown();
     }
 
     /** Preset names for menus and tab completion (RANDOM picks a different one every death). */
@@ -49,6 +56,7 @@ public final class DeathEffectsModule implements Listener {
         List<String> out = new ArrayList<>();
         ConfigurationSection s = plugin.getConfig().getConfigurationSection("death-effects.presets");
         if (s != null) out.addAll(s.getKeys(false));
+        out.add(SoulRise.NAME);
         out.add("RANDOM");
         return out;
     }
@@ -58,7 +66,7 @@ public final class DeathEffectsModule implements Listener {
         if (!enabled()) return;
         Player v = e.getEntity();
         if (plugin.staff != null && plugin.staff.isVanished(v)) return;   // vanished staff don't announce their death
-        play(v.getLocation().add(0, 1, 0), null);
+        play(v.getLocation().add(0, 1, 0), null, v);
     }
 
     /** The firework burst of a preset must not hurt the people standing around. */
@@ -68,12 +76,12 @@ public final class DeathEffectsModule implements Listener {
     }
 
     /** Plays a preset (null = the configured one) at the location. */
-    public void play(Location loc, String presetName) {
+    public void play(Location loc, String presetName, Player who) {
         World w = loc.getWorld();
         ConfigurationSection root = plugin.getConfig().getConfigurationSection("death-effects.presets");
-        if (w == null || root == null) return;
-        List<String> keys = new ArrayList<>(root.getKeys(false));
-        if (keys.isEmpty()) return;
+        if (w == null) return;
+        List<String> keys = root == null ? new ArrayList<>() : new ArrayList<>(root.getKeys(false));
+        keys.add(SoulRise.NAME);   // built in, so existing configs get it without editing
         String want = presetName != null ? presetName : plugin.getConfig().getString("death-effects.preset", keys.get(0));
         String key = null;
         if ("RANDOM".equalsIgnoreCase(want)) {
@@ -83,6 +91,11 @@ public final class DeathEffectsModule implements Listener {
         }
         if (key == null) return;
         double radius = Math.max(8, plugin.getConfig().getDouble("death-effects.radius", 40));
+        if (key.equals(SoulRise.NAME)) {
+            soulRise.play(loc, who, radius);
+            return;
+        }
+        if (root == null) return;
         for (Map<?, ?> step : root.getMapList(key)) {
             long delay = num(step.get("delay"), 0).longValue();
             Runnable run = () -> {

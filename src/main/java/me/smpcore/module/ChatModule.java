@@ -609,17 +609,17 @@ public final class ChatModule implements Listener {
             weapon = h.weapon();
         }
 
-        // every death reads "<victim> slain by <killer>": victim and killer have their own colour, no icons
+        // only a player kill gets "slain by"; every other death keeps the normal vanilla message
+        boolean byMob = last instanceof EntityDamageByEntityEvent && mob != null;
+        if (killerName == null || v.getName().equals(killerName) || byMob
+                || cause.equals("KILL") || cause.equals("SUICIDE")) {
+            combat.remove(v.getUniqueId());
+            lastHit.remove(v.getUniqueId());
+            return;
+        }
         String deadHex = hex(c().getString("chat.death-messages.victim-color", "#ff1919"), "#ff1919");
         String slayerHex = hex(c().getString("chat.death-messages.killer-color", "#66ff66"), "#66ff66");
-        Component by;
-        if (killerName != null) {
-            by = killer != null ? name(killer, slayerHex) : Component.text(killerName, TextColor.fromHexString(slayerHex));
-        } else if (mob != null) {
-            by = Component.text(mob, TextColor.fromHexString(slayerHex));
-        } else {
-            by = Component.text(causeText(cause), TextColor.fromHexString(slayerHex));
-        }
+        Component by = killer != null ? name(killer, slayerHex) : Component.text(killerName, TextColor.fromHexString(slayerHex));
         Component result = Component.text().append(name(v, deadHex)).append(gray(" slain by ")).append(by).build();
         e.deathMessage(result);
         combat.remove(v.getUniqueId());
@@ -628,27 +628,5 @@ public final class ChatModule implements Listener {
 
     private static String hex(String v, String def) {
         return v != null && v.trim().matches("#[0-9a-fA-F]{6}") ? v.trim() : def;
-    }
-
-    /** What follows "slain by" when no player or mob did it. */
-    private static String causeText(String cause) {
-        return switch (cause) {
-            case "FALL" -> "falling";
-            case "FIRE", "FIRE_TICK", "LAVA", "HOT_FLOOR", "MELTING" -> "fire";
-            case "DROWNING" -> "drowning";
-            case "VOID" -> "the void";
-            case "SUFFOCATION" -> "suffocation";
-            case "STARVATION" -> "starvation";
-            case "BLOCK_EXPLOSION", "ENTITY_EXPLOSION" -> "an explosion";
-            case "LIGHTNING" -> "lightning";
-            case "POISON" -> "poison";
-            case "WITHER" -> "the wither effect";
-            case "MAGIC" -> "magic";
-            case "CONTACT" -> "a cactus";
-            case "FLY_INTO_WALL" -> "a wall";
-            case "FREEZE" -> "freezing";
-            case "CRAMMING" -> "cramming";
-            default -> "something";
-        };
     }
 }

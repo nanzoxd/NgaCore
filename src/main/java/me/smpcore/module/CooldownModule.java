@@ -10,7 +10,9 @@ import me.smpcore.util.Msg;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.EnderPearl;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Trident;
 import org.bukkit.entity.WindCharge;
@@ -19,6 +21,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -155,7 +158,21 @@ public final class CooldownModule implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMaceHit(EntityDamageByEntityEvent e) {
         if (!(e.getDamager() instanceof Player p)) return;
-        if (p.getInventory().getItemInMainHand().getType() == Material.MACE) start(p, "mace", Material.MACE);
+        if (p.getInventory().getItemInMainHand().getType() != Material.MACE) return;
+        // only a hit that really hurts a mob or player starts the cooldown (not armor stands, shields, boats, frames)
+        if (!(e.getEntity() instanceof LivingEntity) || e.getEntity() instanceof ArmorStand) return;
+        if (dealt(e) <= 0) return;
+        start(p, "mace", Material.MACE);
+    }
+
+    /** Damage that got through, counting hits soaked by absorption hearts. */
+    @SuppressWarnings("deprecation")
+    private static double dealt(EntityDamageByEntityEvent e) {
+        double d = e.getFinalDamage();
+        if (e.isApplicable(EntityDamageEvent.DamageModifier.ABSORPTION)) {
+            d -= e.getDamage(EntityDamageEvent.DamageModifier.ABSORPTION);
+        }
+        return d;
     }
 
     @EventHandler

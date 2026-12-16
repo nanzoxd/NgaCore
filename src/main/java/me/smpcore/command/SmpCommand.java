@@ -45,7 +45,7 @@ public final class SmpCommand implements TabExecutor {
                 if (!(s instanceof Player pl)) {
                     Msg.send(s, "Players only.");
                 } else {
-                    plugin.deathEffects.play(pl.getLocation().add(0, 1, 0), a.length > 1 ? a[1] : null);
+                    plugin.deathEffects.play(pl.getLocation().add(0, 1, 0), a.length > 1 ? a[1] : null, pl);
                 }
             }
             default -> {
