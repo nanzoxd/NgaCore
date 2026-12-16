@@ -161,6 +161,11 @@ public final class FeatureListMenu extends PagedGui<Feature> {
             }
         }
         if (f.custom() != null) {
+            if (e.isShiftClick() && f.custom().shiftClick(cfg())) {
+                save();
+                refresh();
+                return;
+            }
             if (!e.isLeftClick() && !e.isRightClick()) return;
             f.custom().click(cfg(), e.isLeftClick());
         } else if (f.simple()) {
