@@ -613,6 +613,7 @@ public final class ChatModule implements Listener {
         boolean byMob = last instanceof EntityDamageByEntityEvent && mob != null;
         if (killerName == null || v.getName().equals(killerName) || byMob
                 || cause.equals("KILL") || cause.equals("SUICIDE")) {
+            otherDeath(e, v);
             combat.remove(v.getUniqueId());
             lastHit.remove(v.getUniqueId());
             return;
@@ -624,6 +625,21 @@ public final class ChatModule implements Listener {
         e.deathMessage(result);
         combat.remove(v.getUniqueId());
         lastHit.remove(v.getUniqueId());
+    }
+
+    /**
+     * Deaths without a player killer (fall, lava, mobs, drowning...) keep their vanilla wording, but the player's
+     * name is shown in the victim colour (red) with the combat stats on hover.
+     */
+    private void otherDeath(PlayerDeathEvent e, Player v) {
+        if (!c().getBoolean("chat.death-messages.other-deaths", true)) return;
+        Component msg = e.deathMessage();
+        if (msg == null) return;
+        String deadHex = hex(c().getString("chat.death-messages.victim-color", "#ff1919"), "#ff1919");
+        Component styled = name(v, deadHex);
+        Component out = msg.replaceText(net.kyori.adventure.text.TextReplacementConfig.builder()
+                .matchLiteral(v.getName()).once().replacement(styled).build());
+        e.deathMessage(out);
     }
 
     private static String hex(String v, String def) {
