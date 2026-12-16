@@ -55,6 +55,21 @@ public final class Features {
         };
     }
 
+    /** Anti Drain: left click toggles the bucket ban, right click toggles the block-placing ban. */
+    private static Feature.Custom antiDrain() {
+        return new Feature.Custom() {
+            @Override public List<String> lore(org.bukkit.configuration.file.FileConfiguration c) {
+                return List.of(me.smpcore.util.Lore.opt("Bucket drain ban", c.getBoolean("tweaks.ban-draining"), true),
+                        me.smpcore.util.Lore.opt("Block drain ban", c.getBoolean("tweaks.ban-block-draining"), false));
+            }
+
+            @Override public void click(org.bukkit.configuration.file.FileConfiguration c, boolean left) {
+                String k = left ? "tweaks.ban-draining" : "tweaks.ban-block-draining";
+                c.set(k, !c.getBoolean(k));
+            }
+        };
+    }
+
     /** Death Effects: left click = next preset, right click = switch on / off. */
     private static Feature.Custom deathEffects(SMPCore plugin) {
         return new Feature.Custom() {
@@ -171,8 +186,7 @@ public final class Features {
                 sw(Category.WORLD, Material.ARMOR_STAND, "Armor Stand Arms", "New armor stands get arms.", "armor-stand-arms"),
                 sw(Category.WORLD, Material.CHEST, "Immortal Death Drops", "Death drops never despawn or burn.", "immortal-death-drops"),
                 sw(Category.WORLD, Material.FIRE_CHARGE, "Ban Explosives", "TNT, creepers, crystals and anchors do nothing.", "ban-explosives"),
-                sw(Category.WORLD, Material.BUCKET, "Ban Bucket Draining", "Buckets can't pick up water or lava.", "ban-draining"),
-                sw(Category.WORLD, Material.COBWEB, "Ban Block Draining", "Blocks (cobweb, stone...) can't be placed in water to remove it.", "ban-block-draining"),
+                new Feature(Category.WORLD, Material.BUCKET, "Anti Drain", "", null, null, antiDrain()),
                 sw(Category.WORLD, Material.BEDROCK, "Void Protection", "Players who fall into the void are lifted back up.", "void-protection"),
                 sw(Category.WORLD, Material.COBWEB, "Cobweb Decay", "Placed cobwebs disappear after a few seconds.", "cobweb-decay"),
                 // Util
