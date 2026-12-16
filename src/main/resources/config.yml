@@ -590,9 +590,11 @@ tweaks:
   player-head-drop: false
   head-chance: 1.0
   ban-explosives: false
-  ban-draining: false             # switch 1: buckets can't pick up water or lava
+  ban-draining: false             # switch 1: buckets can't pick up player-placed water (lava is vanilla)
   ban-block-draining: false       # switch 2: placing a block (cobweb, stone...) into water to remove it is blocked
   drain-owner-seconds: 60         # placed water: only the placer can take it for this long, then anyone can (0 = never tracked, always blocked)
+  ban-lava-draining: false        # buckets can't pick up lava (off = vanilla). Toggle in the Anti Drain GUI with Shift click
+  protect-natural-water: false    # false = natural water can be picked up; only player-placed water is protected
   drain-message: "Draining is not allowed in this server."   # shown to the player (action bar) on either block
   void-protection: false
   cobweb-decay: false
