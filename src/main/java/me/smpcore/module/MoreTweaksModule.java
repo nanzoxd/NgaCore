@@ -158,39 +158,80 @@ public final class MoreTweaksModule implements Listener {
             WaterKey k = en.getKey();
             World w = Bukkit.getWorld(k.world());
             if (w == null) return true;
+            // Expired protection: natural-water rules apply from now on, so the entry is no longer needed.
+            if (!plugin.getConfig().getBoolean("tweaks.protect-natural-water", false)
+                    && System.currentTimeMillis() - en.getValue().placedAt() > ownMillis()) return true;
             if (!w.isChunkLoaded(k.x() >> 4, k.z() >> 4)) return false;
             return w.getBlockAt(k.x(), k.y(), k.z()).getType() != Material.WATER;
         });
+    }
+
+    private static boolean isWaterBucket(Material b) {
+        return b == Material.WATER_BUCKET || b == Material.COD_BUCKET || b == Material.SALMON_BUCKET
+                || b == Material.PUFFERFISH_BUCKET || b == Material.TROPICAL_FISH_BUCKET
+                || b == Material.AXOLOTL_BUCKET || b == Material.TADPOLE_BUCKET;
+    }
+
+    /** Another player can't put water into a block that still holds someone else's protected water. */
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlaceOnOthersWater(PlayerBucketEmptyEvent e) {
+        if (!on("ban-draining") || bypass(e.getPlayer()) || ownMillis() <= 0) return;
+        if (!isWaterBucket(e.getBucket())) return;
+        org.bukkit.block.Block blk = e.getBlock();
+        if (blk.getType() != Material.WATER) return;
+        OwnWater w = ownWater.get(WaterKey.of(blk));
+        if (w == null || w.owner().equals(e.getPlayer().getUniqueId())) return;
+        if (System.currentTimeMillis() - w.placedAt() > ownMillis()) return;
+        e.setCancelled(true);
+        drainMsg(e.getPlayer());
     }
 
     /** Remember who placed a water source (all water and mob buckets). */
     @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
     public void onWaterPlaced(PlayerBucketEmptyEvent e) {
         if (ownMillis() <= 0) return;
-        Material b = e.getBucket();
-        if (b != Material.WATER_BUCKET && !b.name().endsWith("_FISH_BUCKET") && b != Material.COD_BUCKET
-                && b != Material.SALMON_BUCKET && b != Material.AXOLOTL_BUCKET && b != Material.TADPOLE_BUCKET) return;
-        ownWater.put(WaterKey.of(e.getBlock()), new OwnWater(e.getPlayer().getUniqueId(), System.currentTimeMillis()));
+        if (!isWaterBucket(e.getBucket())) return;
+        org.bukkit.block.Block blk = e.getBlock();
+        // Bucket used on water that is already a source: nothing new is placed, so nobody gains ownership of it.
+        if (blk.getType() == Material.WATER && blk.getBlockData() instanceof org.bukkit.block.data.Levelled lv && lv.getLevel() == 0) return;
+        if (blk.getBlockData() instanceof org.bukkit.block.data.Waterlogged wl && wl.isWaterlogged()) return;
+        WaterKey key = WaterKey.of(blk);
+        OwnWater cur = ownWater.get(key);
+        // Never take over water another player still owns.
+        if (cur != null && !cur.owner().equals(e.getPlayer().getUniqueId())
+                && System.currentTimeMillis() - cur.placedAt() <= ownMillis()) return;
+        ownWater.put(key, new OwnWater(e.getPlayer().getUniqueId(), System.currentTimeMillis()));
     }
 
     /**
      * Placed water is protected for drain-owner-seconds: only the player who placed it can take it back.
-     * After that anyone can remove it. Water we never saw being placed (natural water, lava) stays protected.
+     * After that anyone can remove it. Natural water is free to take unless tweaks.protect-natural-water is true. Lava is vanilla.
      */
     private boolean mayDrain(Player p, org.bukkit.block.Block b) {
         long keep = ownMillis();
-        if (keep <= 0) return false;
         WaterKey k = WaterKey.of(b);
-        OwnWater w = ownWater.get(k);
-        if (w == null) return false;
+        OwnWater w = keep > 0 ? ownWater.get(k) : null;
+        if (w == null) {
+            // Not placed by a player: natural water only protected if protect-natural-water is on.
+            return !plugin.getConfig().getBoolean("tweaks.protect-natural-water", false);
+        }
         if (System.currentTimeMillis() - w.placedAt() > keep) return true;
         return w.owner().equals(p.getUniqueId());
     }
 
-    /** Switch 1 (tweaks.ban-draining): a bucket can't pick up water or lava, except water a player placed: only the placer for 60 s, anyone after that. */
+    /** Switch 1 (tweaks.ban-draining): player-placed water can only be taken by the placer for 60 s, anyone after that. Natural water and lava are vanilla by default. */
     @EventHandler(priority = org.bukkit.event.EventPriority.HIGH, ignoreCancelled = true)
     public void onBucket(PlayerBucketFillEvent e) {
-        if (!on("ban-draining") || bypass(e.getPlayer())) return;
+        if (bypass(e.getPlayer())) return;
+        Material type = e.getBlock().getType();
+        if (type == Material.LAVA || type == Material.LAVA_CAULDRON) {
+            // Lava is vanilla unless tweaks.ban-lava-draining is on.
+            if (!on("ban-lava-draining")) return;
+            e.setCancelled(true);
+            drainMsg(e.getPlayer());
+            return;
+        }
+        if (!on("ban-draining")) return;
         if (mayDrain(e.getPlayer(), e.getBlock())) {
             ownWater.remove(WaterKey.of(e.getBlock()));
             return;
