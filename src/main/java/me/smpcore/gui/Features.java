@@ -55,12 +55,19 @@ public final class Features {
         };
     }
 
-    /** Anti Drain: left click toggles the bucket ban, right click toggles the block-placing ban. */
+    /** Anti Drain: left click toggles the bucket ban, right click the block-placing ban, shift click the lava ban. */
     private static Feature.Custom antiDrain() {
         return new Feature.Custom() {
             @Override public List<String> lore(org.bukkit.configuration.file.FileConfiguration c) {
                 return List.of(me.smpcore.util.Lore.opt("Bucket drain ban", c.getBoolean("tweaks.ban-draining"), true),
-                        me.smpcore.util.Lore.opt("Block drain ban", c.getBoolean("tweaks.ban-block-draining"), false));
+                        me.smpcore.util.Lore.opt("Block drain ban", c.getBoolean("tweaks.ban-block-draining"), false),
+                        me.smpcore.util.Lore.shift("Lava drain ban: ") + (c.getBoolean("tweaks.ban-lava-draining")
+                                ? me.smpcore.util.Theme.green("Enabled") : me.smpcore.util.Theme.red("Disabled")));
+            }
+
+            @Override public boolean shiftClick(org.bukkit.configuration.file.FileConfiguration c) {
+                c.set("tweaks.ban-lava-draining", !c.getBoolean("tweaks.ban-lava-draining"));
+                return true;
             }
 
             @Override public void click(org.bukkit.configuration.file.FileConfiguration c, boolean left) {

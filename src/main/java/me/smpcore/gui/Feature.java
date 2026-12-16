@@ -49,6 +49,9 @@ public record Feature(Category cat, Material icon, String name, String desc, Str
         java.util.List<String> lore(org.bukkit.configuration.file.FileConfiguration c);
 
         void click(org.bukkit.configuration.file.FileConfiguration c, boolean left);
+
+        /** Shift click: return true when it changed something. */
+        default boolean shiftClick(org.bukkit.configuration.file.FileConfiguration c) { return false; }
     }
 
     public boolean simple() {
