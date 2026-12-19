@@ -316,7 +316,10 @@ public final class ChatModule implements Listener {
         int b = f.indexOf("%2$s", a + 4);
         String pre = f.substring(0, a).replace("%%", "%");
         String mid = (b >= 0 ? f.substring(a + 4, b) : "").replace("%%", "%");
-        if (pre.startsWith("<")) pre = pre.substring(1);
+        // the vanilla "<" before the name can sit after a tag or colour codes ("[dll] <"): drop it wherever it ends the prefix
+        pre = pre.replaceFirst("^((?:\u00a7.)*)<", "$1");
+        pre = pre.replaceFirst("<((?:\\s|\u00a7.)*)$", "$1");
+        mid = mid.replaceFirst("^((?:\\s|\u00a7.)*)>", "$1");
 
         Component pc = LEGACY.deserialize(pre);
         Component prefix = PLAIN.serialize(pc).strip().isEmpty() ? Component.empty() : pc;

@@ -78,6 +78,7 @@ public final class CustomItemsModule implements Listener {
     private final NamespacedKey speedKey;
     private final NamespacedKey healthKey;
     private final NamespacedKey jumpKey;
+    private final NamespacedKey waterKey;
     private final NamespacedKey usesKey;
     private final NamespacedKey maxUsesKey;
     /** Mobs wearing a Flash item right now (they carry the health bonus and take less damage). */
@@ -92,6 +93,7 @@ public final class CustomItemsModule implements Listener {
         this.speedKey = new NamespacedKey(plugin, "flash_speed");
         this.healthKey = new NamespacedKey(plugin, "flash_health");
         this.jumpKey = new NamespacedKey(plugin, "flash_jump");
+        this.waterKey = new NamespacedKey(plugin, "flash_water");
         this.usesKey = new NamespacedKey(plugin, "summons_left");
         this.maxUsesKey = new NamespacedKey(plugin, "summons_max");
         // every 5 ticks: look at what the riders sit on (cheap, one lookup per online player)
@@ -105,6 +107,7 @@ public final class CustomItemsModule implements Listener {
         for (UUID id : all) {
             if (Bukkit.getEntity(id) instanceof LivingEntity mob) {
                 apply(mob, 1.0, 1.0);
+                applyWater(mob, false);
                 applyHealth(mob, null, false);
             }
         }
@@ -153,6 +156,11 @@ public final class CustomItemsModule implements Listener {
     /** Damage a mob wearing this item does not take, in percent. */
     private double damageReduction(String id) {
         return Math.max(0, Math.min(90, plugin.getConfig().getDouble(ROOT + statsOf(id) + ".damage-reduction-percent", 25)));
+    }
+
+    /** Flash Saddle: no water slowdown while ridden. */
+    private boolean waterBoost() {
+        return plugin.getConfig().getBoolean(ROOT + FLASH_SADDLE + ".water-boost", true);
     }
 
     /** Jump strength multiplier of a mob wearing the Flash Saddle (horses, donkeys, mules ...). */
@@ -288,6 +296,7 @@ public final class CustomItemsModule implements Listener {
         lore.add(header("Abilities"));
         lore.add(stat(SKY, DOT, "Speed", "x" + fmt(speedMultiplier(FLASH_SADDLE)) + " while ridden"));
         lore.add(stat(MINT, DOT, "Jump", "x" + fmt(jumpMultiplier())));
+        if (waterBoost()) lore.add(stat(SKY, DOT, "Water", "no slowdown"));
         if (hp > 0) lore.add(stat(ROSE, DOT, "Health", "+" + fmt(hp) + "%"));
         if (prot > 0) lore.add(stat(SUN, DOT, "Protection", fmt(prot) + "% less damage"));
         meta.lore(lore);
@@ -484,7 +493,10 @@ public final class CustomItemsModule implements Listener {
         for (Iterator<UUID> it = boosted.iterator(); it.hasNext();) {
             UUID id = it.next();
             if (ridden.contains(id)) continue;
-            if (Bukkit.getEntity(id) instanceof LivingEntity mob) apply(mob, 1.0, 1.0);
+            if (Bukkit.getEntity(id) instanceof LivingEntity mob) {
+                apply(mob, 1.0, 1.0);
+                applyWater(mob, false);
+            }
             it.remove();
         }
     }
@@ -497,7 +509,9 @@ public final class CustomItemsModule implements Listener {
         double speed = id != null && ridden ? speedMultiplier(id) : 1.0;
         double jump = FLASH_SADDLE.equals(id) && ridden ? jumpMultiplier() : 1.0;
         apply(mob, speed, jump);
-        if (speed != 1.0 || jump != 1.0) boosted.add(mob.getUniqueId());
+        boolean water = FLASH_SADDLE.equals(id) && ridden && waterBoost();
+        applyWater(mob, water);
+        if (speed != 1.0 || jump != 1.0 || water) boosted.add(mob.getUniqueId());
         else boosted.remove(mob.getUniqueId());
     }
 
@@ -527,6 +541,19 @@ public final class CustomItemsModule implements Listener {
         setMultiplier(mob, Attribute.MOVEMENT_SPEED, speedKey, speed);
         setMultiplier(mob, Attribute.FLYING_SPEED, speedKey, speed);
         setMultiplier(mob, Attribute.JUMP_STRENGTH, jumpKey, jump);
+    }
+
+    /** Water movement efficiency 1.0 = water does not slow the mob down at all. Transient, removed when not ridden. */
+    private void applyWater(LivingEntity mob, boolean on) {
+        AttributeInstance ai = mob.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY);
+        if (ai == null) return;
+        AttributeModifier old = find(ai, waterKey);
+        if (!on) {
+            if (old != null) ai.removeModifier(old);
+            return;
+        }
+        if (old != null) return;
+        ai.addTransientModifier(new AttributeModifier(waterKey, 1.0, AttributeModifier.Operation.ADD_NUMBER));
     }
 
     /** id == null removes the health bonus. With heal, the new hearts start filled. */

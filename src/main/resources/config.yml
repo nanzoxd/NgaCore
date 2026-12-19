@@ -440,7 +440,7 @@ chat:
     # <teamtag> = what other plugins put in front of the name (Teams tag, LuckPerms prefix, ...) <chatsuffix> = after the name.
     # This is picked up automatically from every chat / team plugin, like vanilla, nothing to set up.
     # also: <prefix> <suffix> <team> (scoreboard team) and any PlaceholderAPI %placeholder%, e.g. %luckperms_prefix%
-    text: "<phead><teamtag><gray><player><chatsuffix> : <white><message>"
+    text: "<phead><teamtag><gradient:#C3C3C3:#E7E7E7:#C3C3C3><player></gradient><chatsuffix> : <white><message>"
   cooldown: { enabled: true, seconds: 2.0 }
   duplicate: { enabled: true }
   caps: { enabled: true, min-length: 8, max-percent: 70 }
@@ -558,6 +558,7 @@ custom-items:
     jump-multiplier: 1.5        # jump strength of horses, donkeys, mules (1.0 = normal)
     health-bonus-percent: 50    # extra max health while the mob wears it
     damage-reduction-percent: 25  # damage the mob does not take (0 - 90)
+    water-boost: true           # no water slowdown while ridden: the mount swims as fast as it runs
   # A happy ghast harness: faster while ridden, more max health and less damage taken while worn. Has an enchanted glow.
   # Lore numbers are stored on the item: use /smp item refresh after changing values. It cannot summon ghasts.
   flash-harness:

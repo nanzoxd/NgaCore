@@ -80,6 +80,7 @@ public final class SMPCore extends JavaPlugin {
         migrateChatFormat();
         migrateJoinColours();
         migrateTeamTag();
+        migrateNameGradient();
         migrateJoinWhite();
         migrateBlockedMods();
         migrateBrightColours();
@@ -373,6 +374,17 @@ public final class SMPCore extends JavaPlugin {
             c.set("chat.format.text", "<phead><teamtag><gray><player><chatsuffix> : <white><message>");
         }
         c.set("chat.format-version", 4);
+        saveConfig();
+    }
+
+    /** Names get the grey gradient: only a format that is still the earlier default is changed. */
+    private void migrateNameGradient() {
+        var c = getConfig();
+        if (c.getInt("chat.format-version", 1) >= 5 || c.getDefaults() == null) return;
+        if ("<phead><teamtag><gray><player><chatsuffix> : <white><message>".equals(c.getString("chat.format.text", ""))) {
+            c.set("chat.format.text", c.getDefaults().getString("chat.format.text"));
+        }
+        c.set("chat.format-version", 5);
         saveConfig();
     }
 
