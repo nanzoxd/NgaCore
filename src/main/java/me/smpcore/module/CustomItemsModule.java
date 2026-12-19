@@ -32,7 +32,8 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
-import org.bukkit.entity.Saddleable;
+import org.bukkit.entity.AbstractHorse;
+import org.bukkit.entity.Steerable;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -451,7 +452,7 @@ public final class CustomItemsModule implements Listener {
 
     /** Only mobs that can wear a saddle or harness are ever looked at. */
     private static boolean canWear(Entity e) {
-        return e instanceof LivingEntity && !(e instanceof Player) && (e instanceof Saddleable || isGhast((LivingEntity) e));
+        return e instanceof LivingEntity && !(e instanceof Player) && (e instanceof AbstractHorse || e instanceof Steerable || isGhast((LivingEntity) e));
     }
 
     /** Which Flash item the mob wears right now (FLASH_SADDLE, FLASH_HARNESS, SUMMON_HARNESS) or null. */
