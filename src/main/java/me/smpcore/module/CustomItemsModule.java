@@ -30,6 +30,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import org.bukkit.entity.Saddleable;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -59,7 +62,13 @@ public final class CustomItemsModule implements Listener {
     public static final String GOLDEN_HEAD = "golden-head";
     public static final String FLASH_SADDLE = "flash-saddle";
     public static final String FLASH_HARNESS = "flash-harness";
-    public static final List<String> IDS = List.of(GOLDEN_HEAD, FLASH_SADDLE, FLASH_HARNESS);
+    /** Same as the Flash Harness, and it can also summon ghasts. */
+    public static final String SUMMON_HARNESS = "summon-harness";
+    public static final List<String> IDS = List.of(GOLDEN_HEAD, FLASH_SADDLE, FLASH_HARNESS, SUMMON_HARNESS);
+
+    public static boolean isHarness(String id) {
+        return FLASH_HARNESS.equals(id) || SUMMON_HARNESS.equals(id);
+    }
 
     private static final String ROOT = "custom-items.";
 
@@ -67,6 +76,11 @@ public final class CustomItemsModule implements Listener {
     private final NamespacedKey idKey;
     private final NamespacedKey speedKey;
     private final NamespacedKey healthKey;
+    private final NamespacedKey jumpKey;
+    private final NamespacedKey usesKey;
+    private final NamespacedKey maxUsesKey;
+    /** Mobs wearing a Flash item right now (they carry the health bonus and take less damage). */
+    private final Set<UUID> worn = new HashSet<>();
     /** Mobs that currently carry our speed modifier. */
     private final Set<UUID> boosted = new HashSet<>();
     private final BukkitTask task;
@@ -76,19 +90,25 @@ public final class CustomItemsModule implements Listener {
         this.idKey = new NamespacedKey(plugin, "custom_item");
         this.speedKey = new NamespacedKey(plugin, "flash_speed");
         this.healthKey = new NamespacedKey(plugin, "flash_health");
+        this.jumpKey = new NamespacedKey(plugin, "flash_jump");
+        this.usesKey = new NamespacedKey(plugin, "summons_left");
+        this.maxUsesKey = new NamespacedKey(plugin, "summons_max");
         // every 5 ticks: look at what the riders sit on (cheap, one lookup per online player)
         this.task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 5L);
     }
 
     public void shutdown() {
         task.cancel();
-        for (UUID id : boosted) {
+        Set<UUID> all = new HashSet<>(boosted);
+        all.addAll(worn);
+        for (UUID id : all) {
             if (Bukkit.getEntity(id) instanceof LivingEntity mob) {
-                apply(mob, 1.0);
-                applyHealth(mob, false, false);
+                apply(mob, 1.0, 1.0);
+                applyHealth(mob, null, false);
             }
         }
         boosted.clear();
+        worn.clear();
     }
 
     // ------------------------------------------------------------------ config helpers
@@ -102,6 +122,7 @@ public final class CustomItemsModule implements Listener {
             case GOLDEN_HEAD -> "Golden Head";
             case FLASH_SADDLE -> "Flash Saddle";
             case FLASH_HARNESS -> "Flash Harness";
+            case SUMMON_HARNESS -> "Summon Harness";
             default -> id;
         };
     }
@@ -114,18 +135,28 @@ public final class CustomItemsModule implements Listener {
     }
 
     private double speedMultiplier(String id) {
-        double m = plugin.getConfig().getDouble(ROOT + id + ".speed-multiplier", 2.0);
+        double m = plugin.getConfig().getDouble(ROOT + statsOf(id) + ".speed-multiplier", 2.0);
         return Math.max(0.1, Math.min(20.0, m));
     }
 
-    /** Extra max health for a ghast wearing the Flash Harness, in percent. */
-    private double healthBonus() {
-        return Math.max(0, Math.min(500, plugin.getConfig().getDouble(ROOT + FLASH_HARNESS + ".health-bonus-percent", 50)));
+    /** Both harnesses share one set of speed, health and protection settings (the Flash Harness ones). */
+    private static String statsOf(String id) {
+        return isHarness(id) ? FLASH_HARNESS : id;
     }
 
-    /** Damage a ghast wearing the Flash Harness does not take, in percent. */
-    private double damageReduction() {
-        return Math.max(0, Math.min(90, plugin.getConfig().getDouble(ROOT + FLASH_HARNESS + ".damage-reduction-percent", 25)));
+    /** Extra max health for a mob wearing this item, in percent. */
+    private double healthBonus(String id) {
+        return Math.max(0, Math.min(500, plugin.getConfig().getDouble(ROOT + statsOf(id) + ".health-bonus-percent", 50)));
+    }
+
+    /** Damage a mob wearing this item does not take, in percent. */
+    private double damageReduction(String id) {
+        return Math.max(0, Math.min(90, plugin.getConfig().getDouble(ROOT + statsOf(id) + ".damage-reduction-percent", 25)));
+    }
+
+    /** Jump strength multiplier of a mob wearing the Flash Saddle (horses, donkeys, mules ...). */
+    private double jumpMultiplier() {
+        return Math.max(0.1, Math.min(10.0, plugin.getConfig().getDouble(ROOT + FLASH_SADDLE + ".jump-multiplier", 1.5)));
     }
 
     // ------------------------------------------------------------------ items
@@ -140,13 +171,50 @@ public final class CustomItemsModule implements Listener {
         return switch (id) {
             case GOLDEN_HEAD -> goldenHead(amount);
             case FLASH_SADDLE -> flashSaddle();
-            case FLASH_HARNESS -> flashHarness();
+            case FLASH_HARNESS -> buildHarness(FLASH_HARNESS, 0, 0);
+            case SUMMON_HARNESS -> harnessWith(summonUses(), summonUses());
             default -> null;
         };
     }
 
     private String fmt(double d) {
         return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
+    }
+
+    // ---- lore style: grey label, coloured symbol, yellow value, one header and a footer ----
+    private static final String SC_FROM = "abcdefghijklmnopqrstuvwxyz";
+    private static final String SC_TO = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
+
+    /** 95 -> "1:35", 3700 -> "1:01:40". */
+    public static String clock(long seconds) {
+        long h = seconds / 3600, m = (seconds % 3600) / 60, s = seconds % 60;
+        return h > 0 ? String.format("%d:%02d:%02d", h, m, s) : String.format("%d:%02d", m, s);
+    }
+
+    /** Small caps: "Golden Head" -> "ɢᴏʟᴅᴇɴ ʜᴇᴀᴅ". Digits and symbols stay as they are. */
+    public static String sc(String in) {
+        StringBuilder b = new StringBuilder(in.length());
+        for (char c : in.toCharArray()) {
+            int i = SC_FROM.indexOf(Character.toLowerCase(c));
+            b.append(i >= 0 ? SC_TO.charAt(i) : c);
+        }
+        return b.toString();
+    }
+
+    private static final String DOT = "●";
+    private static final String AMBER = "#FFB347", ROSE = "#FF6B81", CYAN = "#4DD0E1", SKY = "#4DA6FF",
+            MINT = "#5EEAA0", SUN = "#FFC857";
+
+    private static net.kyori.adventure.text.Component stat(String color, String symbol, String label, String value) {
+        return Theme.parse("<" + color + ">" + symbol + " <#9FD3FF>" + sc(label) + " <#F2F4F8>" + sc(value));
+    }
+
+    private static net.kyori.adventure.text.Component text(String s) {
+        return Theme.parse("<#FFA6C9>" + sc(s));
+    }
+
+    private static net.kyori.adventure.text.Component header(String s) {
+        return Theme.parse("<#FF6B81><bold>" + sc(s) + "</bold>");
     }
 
     private ItemStack goldenHead(int amount) {
@@ -191,11 +259,14 @@ public final class CustomItemsModule implements Listener {
             String owner = c.getString(ROOT + GOLDEN_HEAD + ".skull-owner", "golden_steve");
             if (owner != null && !owner.isBlank()) skull.setOwnerProfile(Bukkit.createPlayerProfile(owner));
         }
-        meta.displayName(Theme.parse("<#FFD700>Golden Head"));
+        meta.displayName(Theme.parse("<#FFD700>" + sc("Golden Head")));
         List<net.kyori.adventure.text.Component> lore = new ArrayList<>();
-        lore.add(Theme.parse("<#9babc7>" + (eat <= 0 ? "Eaten instantly." : "Eaten in " + fmt(eat) + "s.")));
-        if (hearts > 0) lore.add(Theme.parse("<#FFE45C>+" + hearts + " absorption hearts <#9babc7>for " + seconds + "s"));
-        if (cooldown > 0) lore.add(Theme.parse("<#9babc7>Cooldown: " + fmt(cooldown) + "s"));
+        lore.add(text("A golden head you can eat."));
+        lore.add(net.kyori.adventure.text.Component.empty());
+        lore.add(header("Abilities"));
+        lore.add(stat(AMBER, DOT, "Eating", eat <= 0 ? "Instant" : fmt(eat) + "s"));
+        if (hearts > 0) lore.add(stat(ROSE, DOT, "Absorption", "+" + hearts + " hearts for " + seconds + "s"));
+        if (cooldown > 0) lore.add(stat(CYAN, DOT, "Cooldown", fmt(cooldown) + "s"));
         meta.lore(lore);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, GOLDEN_HEAD);
@@ -206,36 +277,83 @@ public final class CustomItemsModule implements Listener {
     private ItemStack flashSaddle() {
         ItemStack item = new ItemStack(Material.SADDLE);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Theme.parse("<gradient:#FFE45C:#FF9A2E>Flash Saddle</gradient>"));
-        meta.lore(List.of(
-                Theme.parse("<#9babc7>Saddle a mob with this and it runs faster."),
-                Theme.parse("<#9babc7>Normal saddles do nothing special.")));
+        meta.displayName(Theme.parse("<gradient:#FFE45C:#FF9A2E>" + sc("Flash Saddle") + "</gradient>"));
+        double hp = healthBonus(FLASH_SADDLE);
+        double prot = damageReduction(FLASH_SADDLE);
+        List<net.kyori.adventure.text.Component> lore = new ArrayList<>();
+        lore.add(text("For horses, donkeys, mules, camels,"));
+        lore.add(text("pigs and striders."));
+        lore.add(net.kyori.adventure.text.Component.empty());
+        lore.add(header("Abilities"));
+        lore.add(stat(SKY, DOT, "Speed", "x" + fmt(speedMultiplier(FLASH_SADDLE)) + " while ridden"));
+        lore.add(stat(MINT, DOT, "Jump", "x" + fmt(jumpMultiplier())));
+        if (hp > 0) lore.add(stat(ROSE, DOT, "Health", "+" + fmt(hp) + "%"));
+        if (prot > 0) lore.add(stat(SUN, DOT, "Protection", fmt(prot) + "% less damage"));
+        meta.lore(lore);
         meta.setEnchantmentGlintOverride(true);
         meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, FLASH_SADDLE);
         item.setItemMeta(meta);
         return item;
     }
 
-    private ItemStack flashHarness() {
-        String name = plugin.getConfig().getString(ROOT + FLASH_HARNESS + ".material", "WHITE_HARNESS");
+    /** How many ghasts a new Summon Harness can summon. */
+    public int summonUses() {
+        return Math.max(1, Math.min(100, plugin.getConfig().getInt(ROOT + SUMMON_HARNESS + ".summon-uses", 3)));
+    }
+
+    /** Summons a harness still has. Harnesses made before this existed count as full. */
+    public int summonsLeft(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return 0;
+        Integer v = item.getItemMeta().getPersistentDataContainer().get(usesKey, PersistentDataType.INTEGER);
+        return v == null ? summonUses() : v;
+    }
+
+    public int summonsMax(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return summonUses();
+        Integer v = item.getItemMeta().getPersistentDataContainer().get(maxUsesKey, PersistentDataType.INTEGER);
+        return v == null ? summonUses() : v;
+    }
+
+    /** A Summon Harness with the given number of summons left. */
+    public ItemStack harnessWith(int left, int max) {
+        return buildHarness(SUMMON_HARNESS, left, max);
+    }
+
+    /** Flash Harness (no summoning, no summon lines) or Summon Harness (same stats plus summoning). */
+    private ItemStack buildHarness(String id, int left, int max) {
+        boolean summon = SUMMON_HARNESS.equals(id);
+        String def = summon ? "PINK_HARNESS" : "WHITE_HARNESS";
+        String name = plugin.getConfig().getString(ROOT + id + ".material", def);
         Material m = Material.matchMaterial(name == null ? "" : name);
+        if (m == null) m = Material.matchMaterial(def);
         if (m == null) m = Material.matchMaterial("WHITE_HARNESS");
         if (m == null) m = Material.SADDLE;   // server without happy ghasts
         ItemStack item = new ItemStack(m);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Theme.parse("<gradient:#55B8FF:#B28CFF>Flash Harness</gradient>"));
-        double speed = speedMultiplier(FLASH_HARNESS);
-        double hp = healthBonus();
-        double prot = damageReduction();
+        meta.displayName(Theme.parse(summon
+                ? "<gradient:#FF9EC4:#FF6B81>" + sc("Summon Harness") + "</gradient>"
+                : "<gradient:#55B8FF:#B28CFF>" + sc("Flash Harness") + "</gradient>"));
+        double speed = speedMultiplier(id);
+        double hp = healthBonus(id);
+        double prot = damageReduction(id);
         List<net.kyori.adventure.text.Component> lore = new ArrayList<>();
-        lore.add(Theme.parse("<#9babc7>Worn by a happy ghast:"));
-        lore.add(Theme.parse("<#55B8FF> ✦ <#cdd5e3>Flies <#FFE45C>x" + fmt(speed) + " <#cdd5e3>faster while ridden"));
-        if (hp > 0) lore.add(Theme.parse("<#FF5555> ❤ <#cdd5e3>+<#FFE45C>" + fmt(hp) + "% <#cdd5e3>max health"));
-        if (prot > 0) lore.add(Theme.parse("<#55FF7F> 🛡 <#cdd5e3><#FFE45C>" + fmt(prot) + "% <#cdd5e3>less damage taken"));
-        lore.add(Theme.parse("<#B28CFF> ✧ <#cdd5e3>Enchanted glow"));
+        lore.add(text("For happy ghasts."));
+        lore.add(net.kyori.adventure.text.Component.empty());
+        lore.add(header("Abilities"));
+        lore.add(stat(SKY, DOT, "Speed", "x" + fmt(speed) + " while ridden"));
+        if (hp > 0) lore.add(stat(ROSE, DOT, "Health", "+" + fmt(hp) + "%"));
+        if (prot > 0) lore.add(stat(SUN, DOT, "Protection", fmt(prot) + "% less damage"));
+        if (summon) {
+            lore.add(stat(AMBER, DOT, "Summon", "right click a block"));
+            lore.add(stat(CYAN, DOT, "Summons left", left + "/" + max));
+        }
         meta.lore(lore);
         meta.setEnchantmentGlintOverride(true);
-        meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, FLASH_HARNESS);
+        meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, id);
+        if (summon) {
+            meta.getPersistentDataContainer().set(usesKey, PersistentDataType.INTEGER, Math.max(0, left));
+            meta.getPersistentDataContainer().set(maxUsesKey, PersistentDataType.INTEGER, Math.max(1, max));
+        }
         item.setItemMeta(meta);
         return item;
     }
@@ -260,15 +378,24 @@ public final class CustomItemsModule implements Listener {
     }
 
     private boolean stored(String id) {
-        return GOLDEN_HEAD.equals(id) || FLASH_HARNESS.equals(id);
+        return id != null;
     }
 
     /**
-     * Golden Head and Flash Harness values (hearts, time, cooldown, lore numbers) are stored on the item. After changing
+     * Custom item values (hearts, time, cooldown, lore numbers) are stored on the item. After changing
      * them in the menu, this rebuilds every such item in online players' inventories with the new values.
      *
      * @return how many stacks were updated
      */
+    /** A fresh copy of the item with the current settings. A harness keeps the summons it has left. */
+    private ItemStack rebuilt(String id, ItemStack old) {
+        if (SUMMON_HARNESS.equals(id)) {
+            int max = summonUses();
+            return harnessWith(Math.min(summonsLeft(old), max), max);
+        }
+        return create(id, old.getAmount());
+    }
+
     public int refreshItems() {
         int n = 0;
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -278,7 +405,7 @@ public final class CustomItemsModule implements Listener {
             for (int i = 0; i < slots.length; i++) {
                 String id = idOf(slots[i]);
                 if (stored(id)) {
-                    slots[i] = create(id, slots[i].getAmount());
+                    slots[i] = rebuilt(id, slots[i]);
                     changed = true;
                     n++;
                 }
@@ -286,7 +413,7 @@ public final class CustomItemsModule implements Listener {
             if (changed) inv.setStorageContents(slots);
             String off = idOf(inv.getItemInOffHand());
             if (stored(off)) {
-                inv.setItemInOffHand(create(off, inv.getItemInOffHand().getAmount()));
+                inv.setItemInOffHand(rebuilt(off, inv.getItemInOffHand()));
                 n++;
             }
         }
@@ -318,104 +445,98 @@ public final class CustomItemsModule implements Listener {
 
     // ------------------------------------------------------------------ Flash Saddle / Flash Harness
 
+    private static boolean isGhast(LivingEntity mob) {
+        return mob.getType().name().equals("HAPPY_GHAST");
+    }
+
+    /** Only mobs that can wear a saddle or harness are ever looked at. */
+    private static boolean canWear(Entity e) {
+        return e instanceof LivingEntity && !(e instanceof Player) && (e instanceof Saddleable || isGhast((LivingEntity) e));
+    }
+
+    /** Which Flash item the mob wears right now (FLASH_SADDLE, FLASH_HARNESS, SUMMON_HARNESS) or null. */
+    private String wornId(LivingEntity mob) {
+        try {
+            EntityEquipment eq = mob.getEquipment();
+            if (eq == null) return null;
+            if (enabled(FLASH_SADDLE) && FLASH_SADDLE.equals(idOf(eq.getItem(EquipmentSlot.SADDLE)))) return FLASH_SADDLE;
+            // happy ghast harnesses sit in the body slot
+            String body = idOf(eq.getItem(EquipmentSlot.BODY));
+            if (isHarness(body) && enabled(body)) return body;
+        } catch (IllegalArgumentException ignored) {
+            // this kind of mob has no such slot
+        }
+        return null;
+    }
+
     private void tick() {
-        if (boosted.isEmpty() && !enabled(FLASH_SADDLE) && !enabled(FLASH_HARNESS)) return;
+        if (boosted.isEmpty() && !enabled(FLASH_SADDLE) && !enabled(FLASH_HARNESS) && !enabled(SUMMON_HARNESS)) return;
         Set<UUID> ridden = new HashSet<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
             Entity v = p.getVehicle();
             if (v instanceof LivingEntity mob && !(v instanceof Player)) {
                 ridden.add(mob.getUniqueId());
-                refresh(mob);
+                refresh(mob, false);
             }
         }
-        // mobs that nobody rides any more lose the boost
+        // mobs that nobody rides any more lose the speed and jump boost (health and protection stay while worn)
         for (Iterator<UUID> it = boosted.iterator(); it.hasNext();) {
             UUID id = it.next();
             if (ridden.contains(id)) continue;
-            if (Bukkit.getEntity(id) instanceof LivingEntity mob) apply(mob, 1.0);
+            if (Bukkit.getEntity(id) instanceof LivingEntity mob) apply(mob, 1.0, 1.0);
             it.remove();
         }
     }
 
-    private void refresh(LivingEntity mob) {
-        double m = wanted(mob);
-        apply(mob, m);
-        applyHealth(mob, wearsHarness(mob), false);
-        if (m != 1.0) boosted.add(mob.getUniqueId());
+    /** Looks at what the mob wears and sets speed / jump (only while ridden) and health / protection (whenever worn). */
+    private void refresh(LivingEntity mob, boolean heal) {
+        String id = wornId(mob);
+        applyHealth(mob, id, heal);
+        boolean ridden = mob.getPassengers().stream().anyMatch(e -> e instanceof Player);
+        double speed = id != null && ridden ? speedMultiplier(id) : 1.0;
+        double jump = FLASH_SADDLE.equals(id) && ridden ? jumpMultiplier() : 1.0;
+        apply(mob, speed, jump);
+        if (speed != 1.0 || jump != 1.0) boosted.add(mob.getUniqueId());
         else boosted.remove(mob.getUniqueId());
     }
 
-    /** Speed multiplier this mob should have right now: 1.0 unless a Flash Saddle / Flash Harness is on it. */
-    private double wanted(LivingEntity mob) {
-        try {
-            EntityEquipment eq = mob.getEquipment();
-            if (eq == null) return 1.0;
-            if (enabled(FLASH_SADDLE) && FLASH_SADDLE.equals(idOf(eq.getItem(EquipmentSlot.SADDLE)))) {
-                return speedMultiplier(FLASH_SADDLE);
-            }
-            // happy ghast harnesses sit in the body slot
-            if (enabled(FLASH_HARNESS) && FLASH_HARNESS.equals(idOf(eq.getItem(EquipmentSlot.BODY)))) {
-                return speedMultiplier(FLASH_HARNESS);
-            }
-        } catch (IllegalArgumentException ignored) {
-            // this kind of mob has no such slot
+    private static AttributeModifier find(AttributeInstance ai, NamespacedKey key) {
+        for (AttributeModifier m : ai.getModifiers()) {
+            if (key.equals(m.getKey())) return m;
         }
-        return 1.0;
+        return null;
+    }
+
+    /** Sets a transient modifier of (multiplier - 1) on the attribute, or removes it at 1.0. Does nothing if already right. */
+    private void setMultiplier(LivingEntity mob, Attribute attr, NamespacedKey key, double multiplier) {
+        AttributeInstance ai = mob.getAttribute(attr);
+        if (ai == null) return;
+        AttributeModifier old = find(ai, key);
+        double amount = multiplier - 1.0;
+        if (old != null && multiplier != 1.0 && Math.abs(old.getAmount() - amount) < 1e-6) return;
+        if (old != null) ai.removeModifier(old);
+        if (multiplier != 1.0) ai.addTransientModifier(new AttributeModifier(key, amount, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
     }
 
     /**
-     * Sets (or removes, with 1.0) our speed modifier. Ground mobs use movement speed, the happy ghast flies with flying
-     * speed, so whichever of the two the mob has is changed. The modifier is transient: it is never saved with the mob.
+     * Ground mobs use movement speed, the happy ghast flies with flying speed, so whichever of the two the mob has is
+     * changed. Jump strength only exists on horses and the like. All modifiers are transient: never saved with the mob.
      */
-    private void apply(LivingEntity mob, double multiplier) {
-        for (Attribute attr : new Attribute[] {Attribute.MOVEMENT_SPEED, Attribute.FLYING_SPEED}) {
-            AttributeInstance ai = mob.getAttribute(attr);
-            if (ai == null) continue;
-            AttributeModifier old = null;
-            for (AttributeModifier m : ai.getModifiers()) {
-                if (speedKey.equals(m.getKey())) {
-                    old = m;
-                    break;
-                }
-            }
-            double amount = multiplier - 1.0;
-            if (old != null && multiplier != 1.0 && Math.abs(old.getAmount() - amount) < 1e-6) continue;   // already right
-            if (old != null) ai.removeModifier(old);
-            if (multiplier != 1.0) {
-                ai.addTransientModifier(new AttributeModifier(speedKey, amount, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
-            }
-        }
+    private void apply(LivingEntity mob, double speed, double jump) {
+        setMultiplier(mob, Attribute.MOVEMENT_SPEED, speedKey, speed);
+        setMultiplier(mob, Attribute.FLYING_SPEED, speedKey, speed);
+        setMultiplier(mob, Attribute.JUMP_STRENGTH, jumpKey, jump);
     }
 
-    // ------------------------------------------------------------------ Flash Harness: health and protection
-
-    private static boolean isGhast(LivingEntity mob) {
-        return mob.getType().name().equals("HAPPY_GHAST");
-    }
-
-    private boolean wearsHarness(LivingEntity mob) {
-        if (!enabled(FLASH_HARNESS)) return false;
-        try {
-            EntityEquipment eq = mob.getEquipment();
-            return eq != null && FLASH_HARNESS.equals(idOf(eq.getItem(EquipmentSlot.BODY)));
-        } catch (IllegalArgumentException ex) {
-            return false;
-        }
-    }
-
-    /** Adds (wear = true) or removes the extra max health. With heal, the new hearts start filled. Transient: never saved. */
-    private void applyHealth(LivingEntity mob, boolean wear, boolean heal) {
+    /** id == null removes the health bonus. With heal, the new hearts start filled. */
+    private void applyHealth(LivingEntity mob, String id, boolean heal) {
         AttributeInstance ai = mob.getAttribute(Attribute.MAX_HEALTH);
         if (ai == null) return;
-        AttributeModifier old = null;
-        for (AttributeModifier m : ai.getModifiers()) {
-            if (healthKey.equals(m.getKey())) {
-                old = m;
-                break;
-            }
-        }
-        double bonus = healthBonus() / 100.0;
-        if (!wear || bonus <= 0) {
+        AttributeModifier old = find(ai, healthKey);
+        double bonus = id == null ? 0 : healthBonus(id) / 100.0;
+        if (id != null && damageReduction(id) > 0 || bonus > 0) worn.add(mob.getUniqueId());
+        else worn.remove(mob.getUniqueId());
+        if (bonus <= 0) {
             if (old != null) ai.removeModifier(old);   // the game trims health above the new maximum
             return;
         }
@@ -427,30 +548,47 @@ public final class CustomItemsModule implements Listener {
         if (heal && gained > 0) mob.setHealth(Math.min(ai.getValue(), mob.getHealth() + gained));
     }
 
-    /** Putting a harness on or taking it off: look again a moment later, when the slot has changed. */
-    @EventHandler
-    public void onEquipClick(PlayerInteractEntityEvent e) {
-        if (!(e.getRightClicked() instanceof LivingEntity mob) || !isGhast(mob)) return;
+    private void recheckLater(LivingEntity mob, long ticks) {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (mob.isValid()) applyHealth(mob, wearsHarness(mob), true);
-        }, 2L);
+            if (mob.isValid()) refresh(mob, true);
+        }, ticks);
     }
 
-    /** The boost is not saved with the ghast, so it is put back when the ghast loads. */
+    /** Putting a saddle or harness on (right click) or taking it off: look again a moment later. */
+    @EventHandler
+    public void onEquipClick(PlayerInteractEntityEvent e) {
+        if (canWear(e.getRightClicked())) recheckLater((LivingEntity) e.getRightClicked(), 2L);
+    }
+
+    /** Horses, donkeys and mules take their saddle in the horse inventory screen. */
+    @EventHandler
+    public void onHorseInventory(InventoryClickEvent e) {
+        if (e.getInventory().getHolder() instanceof LivingEntity mob && canWear(mob)) recheckLater(mob, 1L);
+    }
+
+    /** Modifiers are not saved with the mob, so they are put back when it loads. */
     @EventHandler
     public void onLoad(EntitiesLoadEvent e) {
         for (Entity en : e.getEntities()) {
-            if (en instanceof LivingEntity mob && isGhast(mob) && wearsHarness(mob)) applyHealth(mob, true, false);
+            if (canWear(en) && wornId((LivingEntity) en) != null) refresh((LivingEntity) en, false);
         }
+    }
+
+    @EventHandler
+    public void onRemove(EntityRemoveFromWorldEvent e) {
+        worn.remove(e.getEntity().getUniqueId());
+        boosted.remove(e.getEntity().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent e) {
-        if (!(e.getEntity() instanceof LivingEntity mob) || !isGhast(mob)) return;
+        if (worn.isEmpty() || !worn.contains(e.getEntity().getUniqueId())) return;   // cheap exit for every other mob
         EntityDamageEvent.DamageCause cause = e.getCause();
         if (cause == EntityDamageEvent.DamageCause.VOID || cause == EntityDamageEvent.DamageCause.KILL
                 || cause == EntityDamageEvent.DamageCause.SUICIDE) return;
-        double cut = damageReduction();
-        if (cut > 0 && wearsHarness(mob)) e.setDamage(e.getDamage() * (1.0 - cut / 100.0));
+        if (!(e.getEntity() instanceof LivingEntity mob)) return;
+        String id = wornId(mob);
+        double cut = id == null ? 0 : damageReduction(id);
+        if (cut > 0) e.setDamage(e.getDamage() * (1.0 - cut / 100.0));
     }
 }

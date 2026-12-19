@@ -536,7 +536,7 @@ dragon-health:
   health: 600.0
 
 # ── Custom items ──────────────────────────────────────────────
-# /smp -> Custom Items, or /smp item give <golden_head|flash_saddle|flash_harness> [player] [amount].
+# /smp -> Custom Items, or /smp item give <golden_head|flash_saddle|flash_harness|summon_harness> [player] [amount].
 # Items are recognised by a hidden tag, so renaming them in an anvil changes nothing.
 custom-items:
   # Eaten instantly, gives absorption hearts, has its own cooldown. Looks like the GoldenHeads plugin head.
@@ -549,19 +549,33 @@ custom-items:
     cooldown-seconds: 20        # shown on the item like an ender pearl cooldown. 0 = none
     eat-seconds: 0              # 0 = instant
     skull-owner: golden_steve   # whose skin the head shows (empty = plain head)
-  # A saddle that makes the mob wearing it faster while somebody rides it. Normal saddles are not changed.
+  # A saddle: the mob wearing it is faster and jumps higher while ridden, and has more health and takes less damage. Enchanted glow.
+# Normal saddles are not changed. Lore numbers are stored on the item: use /smp item refresh after changing values.
   # Works on horses, donkeys, mules, camels, pigs, striders (anything with a saddle slot).
   flash-saddle:
     enabled: true
-    speed-multiplier: 2.0       # 1.0 = normal speed, 2.0 = twice as fast (0.1 - 20)
+    speed-multiplier: 2.0       # 1.0 = normal speed, 2.0 = twice as fast (0.1 - 20), while ridden
+    jump-multiplier: 1.5        # jump strength of horses, donkeys, mules (1.0 = normal)
+    health-bonus-percent: 50    # extra max health while the mob wears it
+    damage-reduction-percent: 25  # damage the mob does not take (0 - 90)
   # A happy ghast harness: faster while ridden, more max health and less damage taken while worn. Has an enchanted glow.
-# Normal harnesses are not changed. Lore numbers are stored on the item: use /smp item refresh after changing values.
+  # Lore numbers are stored on the item: use /smp item refresh after changing values. It cannot summon ghasts.
   flash-harness:
     enabled: true
     speed-multiplier: 2.0
-    health-bonus-percent: 50    # extra max health while the ghast wears it (not only while ridden)
+    health-bonus-percent: 50      # extra max health while the ghast wears it (not only while ridden)
     damage-reduction-percent: 25  # damage the ghast does not take (0 - 90)
-    material: WHITE_HARNESS     # which harness colour the item uses, e.g. BLUE_HARNESS
+    material: WHITE_HARNESS       # which harness colour the item uses, e.g. BLUE_HARNESS
+  # Does everything the Flash Harness does (same speed, health and protection, set above) and can also summon ghasts.
+  # Right click a block with it: a dried ghast block turns for summon-seconds with a hologram, then a normal happy ghast
+  # (no harness) appears. Only the owner can stop it (right click the block) and gets the summon back.
+  summon-harness:
+    enabled: true
+    summon-enabled: false         # the summoning is OFF until switched on (/smp -> Custom Items -> Summon Harness)
+    summon-seconds: 120
+    summon-cooldown-seconds: 1200 # wait between two summons per player. 0 = none
+    summon-uses: 3                # how many ghasts one harness can summon (set when the harness is made)
+    material: PINK_HARNESS
 
 # ── Punishments (/punish) ─────────────────────────────────────
 # Warning count -> temp-ban length. Uses the TempBan presets and durations above.

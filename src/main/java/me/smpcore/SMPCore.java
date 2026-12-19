@@ -62,6 +62,7 @@ public final class SMPCore extends JavaPlugin {
     public me.smpcore.module.KeybindProbeModule keybindProbes;
     public me.smpcore.module.RestartModule restart;
     public me.smpcore.module.CustomItemsModule customItems;
+    public me.smpcore.module.GhastSummonModule ghastSummon;
 
     @Override
     public void onEnable() {
@@ -179,6 +180,8 @@ public final class SMPCore extends JavaPlugin {
         pm.registerEvents(restart, this);
         customItems = new me.smpcore.module.CustomItemsModule(this);
         pm.registerEvents(customItems, this);
+        ghastSummon = new me.smpcore.module.GhastSummonModule(this, customItems);
+        pm.registerEvents(ghastSummon, this);
         bind("restart", new me.smpcore.command.RestartCommand(this));
         bind("enchant", new me.smpcore.command.EnchantCommand(this));
         // Spigot / vanilla already own these labels: make sure ours win (same idea as /ban)
@@ -203,6 +206,7 @@ public final class SMPCore extends JavaPlugin {
         if (randomTp != null) randomTp.shutdown();   // ends glides, releases chunk tickets
         if (keybindProbes != null) keybindProbes.shutdown();
         if (restart != null) restart.onShutdown();
+        if (ghastSummon != null) ghastSummon.shutdown();
         if (customItems != null) customItems.shutdown();
     }
 

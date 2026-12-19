@@ -55,22 +55,43 @@ public final class CustomItemMenu extends Gui {
                             v -> v <= 0 ? "Instant" : num(v) + "s", "0 = eaten instantly."));
             case CustomItemsModule.FLASH_SADDLE -> List.of(
                     new Val("speed-multiplier", Material.SUGAR, "Speed", 2.0, 0.25, 0.25, 10, false,
-                            v -> "x" + num(v), "1.0 = normal. Only for mobs wearing a Flash Saddle."));
-            default -> List.of(
-                    new Val("speed-multiplier", Material.SUGAR, "Speed", 2.0, 0.25, 0.25, 10, false,
-                            v -> "x" + num(v), "1.0 = normal. Only for ghasts wearing a Flash Harness."),
+                            v -> "x" + num(v), "1.0 = normal. Only while ridden."),
+                    new Val("jump-multiplier", Material.RABBIT_FOOT, "Jump height", 1.5, 0.25, 0.25, 10, false,
+                            v -> "x" + num(v), "Horses, donkeys, mules. 1.0 = normal."),
                     new Val("health-bonus-percent", Material.GOLDEN_APPLE, "Extra health", 50, 5, 0, 500, true,
-                            v -> "+" + num(v) + "%", "Max health of the ghast wearing it."),
+                            v -> "+" + num(v) + "%", "Max health of the mob wearing it."),
                     new Val("damage-reduction-percent", Material.SHIELD, "Protection", 25, 5, 0, 90, true,
-                            v -> num(v) + "% less", "Damage the ghast does not take."));
+                            v -> num(v) + "% less", "Damage the mob does not take."));
+            case CustomItemsModule.SUMMON_HARNESS -> {
+                List<Val> all = new ArrayList<>();   // speed, health and protection are the Flash Harness settings
+                all.add(new Val("summon-seconds", Material.DRIED_KELP, "Summon time", 120, 10, 10, 1800, true,
+                        v -> CustomItemsModule.clock((long) v), "Right click a block with the harness."));
+                all.add(new Val("summon-cooldown-seconds", Material.CLOCK, "Summon cooldown", 1200, 60, 0, 7200, true,
+                        v -> v <= 0 ? "None" : CustomItemsModule.clock((long) v), "Wait between two summons."));
+                all.add(new Val("summon-uses", Material.GHAST_TEAR, "Summons per harness", 3, 1, 1, 20, true,
+                        v -> num(v) + " ghasts", "Needs /smp item refresh."));
+                yield all;
+            }
+            default -> harnessBase();
         };
+    }
+
+    private List<Val> harnessBase() {
+        return List.of(
+                new Val("speed-multiplier", Material.SUGAR, "Speed", 2.0, 0.25, 0.25, 10, false,
+                        v -> "x" + num(v), "1.0 = normal. Only for ghasts wearing it."),
+                new Val("health-bonus-percent", Material.GOLDEN_APPLE, "Extra health", 50, 5, 0, 500, true,
+                        v -> "+" + num(v) + "%", "Max health of the ghast wearing it."),
+                new Val("damage-reduction-percent", Material.SHIELD, "Protection", 25, 5, 0, 90, true,
+                        v -> num(v) + "% less", "Damage the ghast does not take."));
     }
 
     private List<String> about() {
         return switch (id) {
             case CustomItemsModule.GOLDEN_HEAD -> List.of("Eat it for absorption hearts.", "Instant, with its own cooldown.");
-            case CustomItemsModule.FLASH_SADDLE -> List.of("Put it on a horse, donkey, mule, camel,", "pig or strider: it runs faster.", "Normal saddles are not affected.");
-            default -> List.of("Put it on a happy ghast: it flies faster", "while ridden, has +50% health and takes", "less damage. Normal harnesses are not affected.");
+            case CustomItemsModule.FLASH_SADDLE -> List.of("Put it on a horse, donkey, mule, camel, pig", "or strider: faster, jumps higher, more health", "and less damage. Normal saddles are not affected.");
+            case CustomItemsModule.SUMMON_HARNESS -> List.of("Same speed, health and protection as the", "Flash Harness (set there), and right click", "a block to summon a ghast (limited uses).");
+            default -> List.of("Put it on a happy ghast: it flies faster", "while ridden, has more health and takes", "less damage.");
         };
     }
 
@@ -101,6 +122,11 @@ public final class CustomItemMenu extends Gui {
         toggleButton(12, Material.LEVER, "Enabled", path() + ".enabled",
                 CustomItemsModule.GOLDEN_HEAD.equals(id) ? "Off: Golden Heads can't be eaten." : "Off: the speed boost stops.");
 
+        if (CustomItemsModule.SUMMON_HARNESS.equals(id)) {
+            toggleButton(13, Material.GHAST_TEAR, "Ghast summoning", path() + ".summon-enabled",
+                    "Right click a block with the harness to summon a ghast.");
+        }
+
         List<Val> vals = values();
         for (int i = 0; i < vals.size() && i < SLOTS.length; i++) {
             Val v = vals.get(i);
@@ -122,13 +148,13 @@ public final class CustomItemMenu extends Gui {
             });
         }
 
-        if (!CustomItemsModule.FLASH_SADDLE.equals(id)) {
+        {
             // these values are written on each item when it is made, so old ones need rebuilding after a change
             set(31, Items.of(Material.ANVIL).name("Update existing items")
                     .lore(Theme.c(Theme.MID, "Some values are stored on the item"),
                             Theme.c(Theme.MID, "when it is made. This rebuilds every"),
-                            Theme.c(Theme.MID, "Golden Head and Flash Harness in the"),
-                            Theme.c(Theme.MID, "inventories of online players."),
+                            Theme.c(Theme.MID, "custom item in the inventories of"),
+                            Theme.c(Theme.MID, "online players."),
                             Lore.open()).build(), e -> {
                 int n = mod.refreshItems();
                 Msg.send(viewer, "Updated " + Theme.yellow(n) + " item stack(s) to the current settings.");

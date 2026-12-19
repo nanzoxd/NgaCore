@@ -72,7 +72,7 @@ public final class CommandsMenu extends PagedGui<CommandsMenu.Cmd> {
             new Cmd(Material.NAME_TAG, "/smp whitelist <add|remove|list>", "Custom weapon whitelist for banned base items.", "smpcore.admin", null, null),
             new Cmd(Material.CLOCK, "/smp grace <start|stop> [player|all]", "Start or stop the grace period.", "smpcore.admin", "grace.enabled", null),
             new Cmd(Material.LEATHER_BOOTS, "/smp spawn delay <seconds>", "Wait time before /spawn and /warp teleport.", "smpcore.admin", "spawn.enabled", null),
-            new Cmd(Material.NETHER_STAR, "/smp item give <golden_head|flash_saddle|flash_harness> [player] [amount]", "Give a custom item. /smp item refresh rebuilds Golden Heads.", "smpcore.admin", null, null),
+            new Cmd(Material.NETHER_STAR, "/smp item give <golden_head|flash_saddle|flash_harness|summon_harness> [player] [amount]", "Give a custom item. /smp item refresh rebuilds Golden Heads.", "smpcore.admin", null, null),
             new Cmd(Material.COMPASS, "/smp rtp [player]", "Send a player to a random spot.", "smpcore.admin", "random-tp.enabled", null));
 
     /** Every command: the curated list plus anything else registered in plugin.yml. */

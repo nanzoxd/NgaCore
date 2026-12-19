@@ -208,18 +208,9 @@ public final class Features {
                 sw(Category.UTIL, Material.HEAVY_CORE, "Heavy Core Drop", "Ravagers can drop a heavy core.", "heavy-core-drop"),
                 new Feature(Category.ADMIN, Material.SHIELD, "Mod Blocker", "Block client mods by their real id.", "mod-blocker.enabled",
                         (p, back) -> new ModBlockerMenu(plugin, p, back).open()),
-                // Custom Items
-                new Feature(Category.CUSTOM, Material.PLAYER_HEAD, "Golden Head", "Eaten instantly: absorption hearts, own cooldown.",
-                        "custom-items.golden-head.enabled",
-                        (p, back) -> new CustomItemMenu(plugin, p, me.smpcore.module.CustomItemsModule.GOLDEN_HEAD, back).open())
-                        .hint("/smp item give golden_head [player] [amount]|Give the item"),
-                new Feature(Category.CUSTOM, Material.SADDLE, "Flash Saddle", "Mobs saddled with it run faster.",
-                        "custom-items.flash-saddle.enabled",
-                        (p, back) -> new CustomItemMenu(plugin, p, me.smpcore.module.CustomItemsModule.FLASH_SADDLE, back).open())
-                        .hint("/smp item give flash_saddle [player] [amount]|Give the item"),
-                new Feature(Category.CUSTOM, Items.mat("WHITE_HARNESS", Material.SADDLE), "Flash Harness", "Happy ghasts with it fly faster.",
-                        "custom-items.flash-harness.enabled",
-                        (p, back) -> new CustomItemMenu(plugin, p, me.smpcore.module.CustomItemsModule.FLASH_HARNESS, back).open())
-                        .hint("/smp item give flash_harness [player] [amount]|Give the item"));
+                // Custom Items: one entry that opens a screen with every custom item
+                new Feature(Category.CUSTOM, Material.NETHER_STAR, "Custom Items", "Golden Head, Flash Saddle, Flash and Summon Harness.", null,
+                        (p, back) -> new CustomItemsGui(plugin, p, back).open())
+                        .hint("/smp item give <golden_head|flash_saddle|flash_harness|summon_harness> [player] [amount]|Give an item"));
     }
 }

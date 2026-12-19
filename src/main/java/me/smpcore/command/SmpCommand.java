@@ -110,7 +110,7 @@ public final class SmpCommand implements TabExecutor {
         }
     }
 
-    /** /smp item give <golden_head|flash_saddle|flash_harness> [player] [amount] | /smp item refresh */
+    /** /smp item give <golden_head|flash_saddle|flash_harness|summon_harness> [player] [amount] | /smp item refresh */
     private void customItem(CommandSender s, String[] a) {
         String sub = a.length > 1 ? a[1].toLowerCase() : "";
         if (sub.equals("refresh")) {
@@ -120,8 +120,8 @@ public final class SmpCommand implements TabExecutor {
         }
         String id = a.length > 2 ? me.smpcore.module.CustomItemsModule.normalize(a[2]) : null;
         if (!sub.equals("give") || id == null) {
-            Msg.send(s, "Usage " + Theme.blue("/smp item give <golden_head|flash_saddle|flash_harness> [player] [amount]"));
-            Msg.send(s, Theme.blue("/smp item refresh") + " " + Theme.c(Theme.DIM, "rebuild Golden Heads and Flash Harnesses with the current settings"));
+            Msg.send(s, "Usage " + Theme.blue("/smp item give <golden_head|flash_saddle|flash_harness|summon_harness> [player] [amount]"));
+            Msg.send(s, Theme.blue("/smp item refresh") + " " + Theme.c(Theme.DIM, "rebuild custom items with the current settings"));
             return;
         }
         Player target = a.length > 3 ? org.bukkit.Bukkit.getPlayerExact(a[3]) : (s instanceof Player pl ? pl : null);
@@ -371,7 +371,7 @@ public final class SmpCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (a.length == 1) out.addAll(List.of("menu", "reload", "itemban", "grace", "whitelist", "spawn", "rtp", "combat", "safezone", "itemlimit", "maintenance", "deatheffect", "modprobe", "item"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("item")) out.addAll(List.of("give", "refresh"));
-        else if (a.length == 3 && a[0].equalsIgnoreCase("item") && a[1].equalsIgnoreCase("give")) out.addAll(List.of("golden_head", "flash_saddle", "flash_harness"));
+        else if (a.length == 3 && a[0].equalsIgnoreCase("item") && a[1].equalsIgnoreCase("give")) out.addAll(List.of("golden_head", "flash_saddle", "flash_harness", "summon_harness"));
         else if (a.length == 4 && a[0].equalsIgnoreCase("item") && a[1].equalsIgnoreCase("give")) org.bukkit.Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
         else if (a.length == 2 && a[0].equalsIgnoreCase("modprobe")) out.addAll(List.of("add", "remove", "list", "mods", "scan", "preview"));
         else if (a.length == 3 && a[0].equalsIgnoreCase("modprobe") && a[1].equalsIgnoreCase("remove")) plugin.keybindProbes.mods().forEach(m -> out.add(m.replace(' ', '_')));
