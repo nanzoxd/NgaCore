@@ -22,6 +22,7 @@ The jar is `target/SMPCore-1.9.0.jar`. It is compiled against paper-api 1.21.8 (
 | Death Ban | Temp-ban on death |
 | Random TP | New players (and random respawns) land at a random spot between a min and max radius, dropped from the sky with an elytra-style glide (height, landing, particles, sounds and the intro titles are all editable in `/smp` -> World -> Random TP) |
 | Chat Moderation | Cooldown, duplicate block, caps, links, blocked words, @mentions with sound, /msg /reply, join/leave, death messages with hover stats, hidden advancement spam |
+| Custom Items | Golden Head (instant eat, absorption hearts, own cooldown), Flash Saddle and Flash Harness (faster mounts). `/smp item give <golden_head\|flash_saddle\|flash_harness> [player] [amount]` |
 
 ## Permissions
 `smpcore.admin`, `smpcore.tempban`, `smpcore.chat.bypass`, `smpcore.bypass.{damage,cooldown,itemban,potion,enchant,dimension,deathban}`

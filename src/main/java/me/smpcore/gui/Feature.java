@@ -28,7 +28,8 @@ public record Feature(Category cat, Material icon, String name, String desc, Str
         UTIL("Util", Material.REDSTONE),
         ADMIN("Administrator", Material.NETHERITE_SWORD),
         PVP("PVP", Material.IRON_SWORD),
-        WORLD("World", Material.GRASS_BLOCK);
+        WORLD("World", Material.GRASS_BLOCK),
+        CUSTOM("Custom Items", Material.NETHER_STAR);
 
         public final String label;
         public final Material icon;

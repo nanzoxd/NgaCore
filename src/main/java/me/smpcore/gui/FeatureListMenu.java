@@ -45,11 +45,12 @@ public final class FeatureListMenu extends PagedGui<Feature> {
             case ADMIN -> Material.ORANGE_STAINED_GLASS_PANE;
             case WORLD -> Material.LIME_STAINED_GLASS_PANE;
             case UTIL -> Material.LIGHT_BLUE_STAINED_GLASS_PANE;
+            case CUSTOM -> Material.YELLOW_STAINED_GLASS_PANE;
         };
     }
 
     /** Order the nether star cycles through (null = every feature). */
-    private static final Category[] CYCLE = {null, Category.PVP, Category.ADMIN, Category.WORLD, Category.UTIL};
+    private static final Category[] CYCLE = {null, Category.PVP, Category.ADMIN, Category.WORLD, Category.UTIL, Category.CUSTOM};
 
     private static String label(Category c) {
         return c == null ? "All" : c.label;

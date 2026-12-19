@@ -535,6 +535,34 @@ dragon-health:
   enabled: false
   health: 600.0
 
+# ── Custom items ──────────────────────────────────────────────
+# /smp -> Custom Items, or /smp item give <golden_head|flash_saddle|flash_harness> [player] [amount].
+# Items are recognised by a hidden tag, so renaming them in an anvil changes nothing.
+custom-items:
+  # Eaten instantly, gives absorption hearts, has its own cooldown. Looks like the GoldenHeads plugin head.
+  # absorption-hearts, absorption-seconds, cooldown-seconds and eat-seconds are stored on each head when it is made:
+  # after changing them use /smp item refresh (or the anvil button in the menu) to update heads people already hold.
+  golden-head:
+    enabled: true
+    absorption-hearts: 4        # 2 hearts per level, so 4 hearts = Absorption II
+    absorption-seconds: 120
+    cooldown-seconds: 20        # shown on the item like an ender pearl cooldown. 0 = none
+    eat-seconds: 0              # 0 = instant
+    skull-owner: golden_steve   # whose skin the head shows (empty = plain head)
+  # A saddle that makes the mob wearing it faster while somebody rides it. Normal saddles are not changed.
+  # Works on horses, donkeys, mules, camels, pigs, striders (anything with a saddle slot).
+  flash-saddle:
+    enabled: true
+    speed-multiplier: 2.0       # 1.0 = normal speed, 2.0 = twice as fast (0.1 - 20)
+  # A happy ghast harness: faster while ridden, more max health and less damage taken while worn. Has an enchanted glow.
+# Normal harnesses are not changed. Lore numbers are stored on the item: use /smp item refresh after changing values.
+  flash-harness:
+    enabled: true
+    speed-multiplier: 2.0
+    health-bonus-percent: 50    # extra max health while the ghast wears it (not only while ridden)
+    damage-reduction-percent: 25  # damage the ghast does not take (0 - 90)
+    material: WHITE_HARNESS     # which harness colour the item uses, e.g. BLUE_HARNESS
+
 # ── Punishments (/punish) ─────────────────────────────────────
 # Warning count -> temp-ban length. Uses the TempBan presets and durations above.
 punish:

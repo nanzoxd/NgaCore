@@ -61,6 +61,7 @@ public final class SMPCore extends JavaPlugin {
     public me.smpcore.module.ModBlockerModule modBlocker;
     public me.smpcore.module.KeybindProbeModule keybindProbes;
     public me.smpcore.module.RestartModule restart;
+    public me.smpcore.module.CustomItemsModule customItems;
 
     @Override
     public void onEnable() {
@@ -176,6 +177,8 @@ public final class SMPCore extends JavaPlugin {
         pm.registerEvents(keybindProbes, this);
         restart = new me.smpcore.module.RestartModule(this);
         pm.registerEvents(restart, this);
+        customItems = new me.smpcore.module.CustomItemsModule(this);
+        pm.registerEvents(customItems, this);
         bind("restart", new me.smpcore.command.RestartCommand(this));
         bind("enchant", new me.smpcore.command.EnchantCommand(this));
         // Spigot / vanilla already own these labels: make sure ours win (same idea as /ban)
@@ -200,6 +203,7 @@ public final class SMPCore extends JavaPlugin {
         if (randomTp != null) randomTp.shutdown();   // ends glides, releases chunk tickets
         if (keybindProbes != null) keybindProbes.shutdown();
         if (restart != null) restart.onShutdown();
+        if (customItems != null) customItems.shutdown();
     }
 
     /** Servers upgrading from 1.1.x still have the old gray prefix saved: switch it to the new [ꜱᴍᴘ] one. */

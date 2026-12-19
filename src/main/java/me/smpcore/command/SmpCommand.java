@@ -41,6 +41,7 @@ public final class SmpCommand implements TabExecutor {
             case "combat" -> combat(s, a);
             case "safezone" -> safezone(s, a);
             case "modprobe" -> modprobe(s, a);
+            case "item" -> customItem(s, a);
             case "deatheffect" -> {
                 if (!(s instanceof Player pl)) {
                     Msg.send(s, "Players only.");
@@ -107,6 +108,31 @@ public final class SmpCommand implements TabExecutor {
                 for (var r : wl.rules()) Msg.send(s, Theme.yellow(n++) + " " + Theme.green(Theme.esc(r.label())) + " " + Theme.c(Theme.DIM, Theme.pretty(r.material().name())));
             }
         }
+    }
+
+    /** /smp item give <golden_head|flash_saddle|flash_harness> [player] [amount] | /smp item refresh */
+    private void customItem(CommandSender s, String[] a) {
+        String sub = a.length > 1 ? a[1].toLowerCase() : "";
+        if (sub.equals("refresh")) {
+            int n = plugin.customItems.refreshItems();
+            Msg.send(s, "Updated " + Theme.yellow(n) + " item stack(s) to the current settings.");
+            return;
+        }
+        String id = a.length > 2 ? me.smpcore.module.CustomItemsModule.normalize(a[2]) : null;
+        if (!sub.equals("give") || id == null) {
+            Msg.send(s, "Usage " + Theme.blue("/smp item give <golden_head|flash_saddle|flash_harness> [player] [amount]"));
+            Msg.send(s, Theme.blue("/smp item refresh") + " " + Theme.c(Theme.DIM, "rebuild Golden Heads and Flash Harnesses with the current settings"));
+            return;
+        }
+        Player target = a.length > 3 ? org.bukkit.Bukkit.getPlayerExact(a[3]) : (s instanceof Player pl ? pl : null);
+        if (target == null) {
+            Msg.send(s, Theme.red("Name an online player."));
+            return;
+        }
+        int amount = a.length > 4 ? Math.max(1, Math.min(64, parse(a[4]))) : 1;
+        plugin.customItems.give(target, id, amount);
+        Msg.send(s, "Gave " + Theme.yellow(amount) + " " + Theme.green(me.smpcore.module.CustomItemsModule.label(id))
+                + " to " + Theme.yellow(Theme.esc(target.getName())) + ".");
     }
 
     /** /smp maintenance [on|off|status] - works from the console too. */
@@ -343,7 +369,10 @@ public final class SmpCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("menu", "reload", "itemban", "grace", "whitelist", "spawn", "rtp", "combat", "safezone", "itemlimit", "maintenance", "deatheffect", "modprobe"));
+        if (a.length == 1) out.addAll(List.of("menu", "reload", "itemban", "grace", "whitelist", "spawn", "rtp", "combat", "safezone", "itemlimit", "maintenance", "deatheffect", "modprobe", "item"));
+        else if (a.length == 2 && a[0].equalsIgnoreCase("item")) out.addAll(List.of("give", "refresh"));
+        else if (a.length == 3 && a[0].equalsIgnoreCase("item") && a[1].equalsIgnoreCase("give")) out.addAll(List.of("golden_head", "flash_saddle", "flash_harness"));
+        else if (a.length == 4 && a[0].equalsIgnoreCase("item") && a[1].equalsIgnoreCase("give")) org.bukkit.Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
         else if (a.length == 2 && a[0].equalsIgnoreCase("modprobe")) out.addAll(List.of("add", "remove", "list", "mods", "scan", "preview"));
         else if (a.length == 3 && a[0].equalsIgnoreCase("modprobe") && a[1].equalsIgnoreCase("remove")) plugin.keybindProbes.mods().forEach(m -> out.add(m.replace(' ', '_')));
         else if (a.length == 3 && a[0].equalsIgnoreCase("modprobe") && a[1].equalsIgnoreCase("scan")) org.bukkit.Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
