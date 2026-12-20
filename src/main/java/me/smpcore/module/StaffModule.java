@@ -293,6 +293,7 @@ public final class StaffModule implements Listener {
 
     private boolean foreign(Player viewer) {
         var holder = viewer.getOpenInventory().getTopInventory().getHolder();
+        if (plugin.enderChest != null && plugin.enderChest.viewingOther(viewer)) return true;
         return holder instanceof Player owner && !owner.equals(viewer);
     }
 }

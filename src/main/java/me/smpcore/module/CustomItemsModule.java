@@ -78,14 +78,16 @@ public final class CustomItemsModule implements Listener {
     private final NamespacedKey speedKey;
     private final NamespacedKey healthKey;
     private final NamespacedKey jumpKey;
-    private final NamespacedKey waterKey;
     private final NamespacedKey usesKey;
     private final NamespacedKey maxUsesKey;
     /** Mobs wearing a Flash item right now (they carry the health bonus and take less damage). */
     private final Set<UUID> worn = new HashSet<>();
     /** Mobs that currently carry our speed modifier. */
     private final Set<UUID> boosted = new HashSet<>();
+    /** Mounts wearing a Flash Saddle that are ridden right now (kept from sinking in water). */
+    private final Set<UUID> floaters = new HashSet<>();
     private final BukkitTask task;
+    private final BukkitTask floatTask;
 
     public CustomItemsModule(SMPCore plugin) {
         this.plugin = plugin;
@@ -93,21 +95,23 @@ public final class CustomItemsModule implements Listener {
         this.speedKey = new NamespacedKey(plugin, "flash_speed");
         this.healthKey = new NamespacedKey(plugin, "flash_health");
         this.jumpKey = new NamespacedKey(plugin, "flash_jump");
-        this.waterKey = new NamespacedKey(plugin, "flash_water");
         this.usesKey = new NamespacedKey(plugin, "summons_left");
         this.maxUsesKey = new NamespacedKey(plugin, "summons_max");
         // every 5 ticks: look at what the riders sit on (cheap, one lookup per online player)
         this.task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 5L);
+        // every tick, but only for ridden Flash Saddle mounts: a submerged mount is nudged up, never boosted sideways
+        this.floatTask = Bukkit.getScheduler().runTaskTimer(plugin, this::keepAfloat, 20L, 1L);
     }
 
     public void shutdown() {
         task.cancel();
+        floatTask.cancel();
+        floaters.clear();
         Set<UUID> all = new HashSet<>(boosted);
         all.addAll(worn);
         for (UUID id : all) {
             if (Bukkit.getEntity(id) instanceof LivingEntity mob) {
                 apply(mob, 1.0, 1.0);
-                applyWater(mob, false);
                 applyHealth(mob, null, false);
             }
         }
@@ -158,9 +162,9 @@ public final class CustomItemsModule implements Listener {
         return Math.max(0, Math.min(90, plugin.getConfig().getDouble(ROOT + statsOf(id) + ".damage-reduction-percent", 25)));
     }
 
-    /** Flash Saddle: no water slowdown while ridden. */
-    private boolean waterBoost() {
-        return plugin.getConfig().getBoolean(ROOT + FLASH_SADDLE + ".water-boost", true);
+    /** Flash Saddle: the mount stays on the water surface instead of sinking while ridden. */
+    private boolean noSink() {
+        return plugin.getConfig().getBoolean(ROOT + FLASH_SADDLE + ".no-sink", true);
     }
 
     /** Jump strength multiplier of a mob wearing the Flash Saddle (horses, donkeys, mules ...). */
@@ -290,13 +294,11 @@ public final class CustomItemsModule implements Listener {
         double hp = healthBonus(FLASH_SADDLE);
         double prot = damageReduction(FLASH_SADDLE);
         List<net.kyori.adventure.text.Component> lore = new ArrayList<>();
-        lore.add(text("For horses, donkeys, mules, camels,"));
-        lore.add(text("pigs and striders."));
+        lore.add(text("For any mount that wears a saddle."));
         lore.add(net.kyori.adventure.text.Component.empty());
         lore.add(header("Abilities"));
         lore.add(stat(SKY, DOT, "Speed", "x" + fmt(speedMultiplier(FLASH_SADDLE)) + " while ridden"));
         lore.add(stat(MINT, DOT, "Jump", "x" + fmt(jumpMultiplier())));
-        if (waterBoost()) lore.add(stat(SKY, DOT, "Water", "no slowdown"));
         if (hp > 0) lore.add(stat(ROSE, DOT, "Health", "+" + fmt(hp) + "%"));
         if (prot > 0) lore.add(stat(SUN, DOT, "Protection", fmt(prot) + "% less damage"));
         meta.lore(lore);
@@ -495,9 +497,23 @@ public final class CustomItemsModule implements Listener {
             if (ridden.contains(id)) continue;
             if (Bukkit.getEntity(id) instanceof LivingEntity mob) {
                 apply(mob, 1.0, 1.0);
-                applyWater(mob, false);
             }
             it.remove();
+        }
+    }
+
+    /** A ridden Flash Saddle mount whose head is under water gets a small upward push, so it stays on the surface. */
+    private void keepAfloat() {
+        if (floaters.isEmpty()) return;
+        for (Iterator<UUID> it = floaters.iterator(); it.hasNext();) {
+            if (!(Bukkit.getEntity(it.next()) instanceof LivingEntity mob) || !mob.isValid()
+                    || mob.getPassengers().stream().noneMatch(e -> e instanceof Player)) {
+                it.remove();
+                continue;
+            }
+            if (!mob.isInWater() || !mob.getEyeLocation().getBlock().isLiquid()) continue;
+            org.bukkit.util.Vector v = mob.getVelocity();
+            if (v.getY() < 0.05) mob.setVelocity(v.setY(0.05));
         }
     }
 
@@ -509,9 +525,9 @@ public final class CustomItemsModule implements Listener {
         double speed = id != null && ridden ? speedMultiplier(id) : 1.0;
         double jump = FLASH_SADDLE.equals(id) && ridden ? jumpMultiplier() : 1.0;
         apply(mob, speed, jump);
-        boolean water = FLASH_SADDLE.equals(id) && ridden && waterBoost();
-        applyWater(mob, water);
-        if (speed != 1.0 || jump != 1.0 || water) boosted.add(mob.getUniqueId());
+        if (FLASH_SADDLE.equals(id) && ridden && noSink()) floaters.add(mob.getUniqueId());
+        else floaters.remove(mob.getUniqueId());
+        if (speed != 1.0 || jump != 1.0) boosted.add(mob.getUniqueId());
         else boosted.remove(mob.getUniqueId());
     }
 
@@ -541,19 +557,6 @@ public final class CustomItemsModule implements Listener {
         setMultiplier(mob, Attribute.MOVEMENT_SPEED, speedKey, speed);
         setMultiplier(mob, Attribute.FLYING_SPEED, speedKey, speed);
         setMultiplier(mob, Attribute.JUMP_STRENGTH, jumpKey, jump);
-    }
-
-    /** Water movement efficiency 1.0 = water does not slow the mob down at all. Transient, removed when not ridden. */
-    private void applyWater(LivingEntity mob, boolean on) {
-        AttributeInstance ai = mob.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY);
-        if (ai == null) return;
-        AttributeModifier old = find(ai, waterKey);
-        if (!on) {
-            if (old != null) ai.removeModifier(old);
-            return;
-        }
-        if (old != null) return;
-        ai.addTransientModifier(new AttributeModifier(waterKey, 1.0, AttributeModifier.Operation.ADD_NUMBER));
     }
 
     /** id == null removes the health bonus. With heal, the new hearts start filled. */

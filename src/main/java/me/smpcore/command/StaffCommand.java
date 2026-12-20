@@ -66,7 +66,9 @@ public final class StaffCommand implements TabExecutor {
                 Player t = find(s, a[0]);
                 if (t == null) return true;
                 if (t.equals(p)) { Msg.send(p, Theme.red("That's you.")); return true; }
-                p.openInventory(cmd.getName().equalsIgnoreCase("endersee") ? t.getEnderChest() : t.getInventory());
+                boolean ender = cmd.getName().equalsIgnoreCase("endersee");
+                if (ender && plugin.enderChest != null && plugin.enderChest.takesOver()) plugin.enderChest.openFor(p, t.getUniqueId());
+                else p.openInventory(ender ? t.getEnderChest() : t.getInventory());
                 boolean edit = p.hasPermission("smpcore.invsee.modify");
                 Msg.send(p, (cmd.getName().equalsIgnoreCase("endersee") ? "Ender chest of " : "Inventory of ") + Theme.blue(t.getName())
                         + " " + Theme.c(Theme.DIM, edit ? "(you can edit)" : "(view only)"));

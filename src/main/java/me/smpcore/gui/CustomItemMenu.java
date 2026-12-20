@@ -89,9 +89,9 @@ public final class CustomItemMenu extends Gui {
     private List<String> about() {
         return switch (id) {
             case CustomItemsModule.GOLDEN_HEAD -> List.of("Eat it for absorption hearts.", "Instant, with its own cooldown.");
-            case CustomItemsModule.FLASH_SADDLE -> List.of("Put it on a horse, donkey, mule, camel, pig", "or strider: faster, jumps higher, more health", "and less damage. Normal saddles are not affected.");
-            case CustomItemsModule.SUMMON_HARNESS -> List.of("Same speed, health and protection as the", "Flash Harness (set there), and right click", "a block to summon a ghast (limited uses).");
-            default -> List.of("Put it on a happy ghast: it flies faster", "while ridden, has more health and takes", "less damage.");
+            case CustomItemsModule.FLASH_SADDLE -> List.of("Faster, higher jumps, more health.", "Normal saddles are not affected.");
+            case CustomItemsModule.SUMMON_HARNESS -> List.of("Flash Harness stats, and it can", "summon a ghast (limited uses).");
+            default -> List.of("For happy ghasts: faster, more", "health, less damage taken.");
         };
     }
 
@@ -108,7 +108,7 @@ public final class CustomItemMenu extends Gui {
         lore.add(" ");
         lore.add(Lore.left() + " " + Lore.key(true) + " " + Theme.c(Theme.DIM, "Take 1"));
         if (CustomItemsModule.GOLDEN_HEAD.equals(id)) lore.add(Lore.shift("Take 8"));
-        lore.add(Theme.c(Theme.MID, "Or: /smp item give " + id.replace('-', '_') + " [player] [amount]"));
+        lore.add(Theme.c(Theme.MID, "/smp item give " + id.replace('-', '_')));
         var meta = preview.getItemMeta();
         meta.lore(lore.stream().map(Theme::parse).toList());
         preview.setItemMeta(meta);

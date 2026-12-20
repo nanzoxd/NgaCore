@@ -62,6 +62,7 @@ public final class SMPCore extends JavaPlugin {
     public me.smpcore.module.KeybindProbeModule keybindProbes;
     public me.smpcore.module.RestartModule restart;
     public me.smpcore.module.CustomItemsModule customItems;
+    public me.smpcore.module.EnderChestModule enderChest;
     public me.smpcore.module.GhastSummonModule ghastSummon;
 
     @Override
@@ -181,6 +182,8 @@ public final class SMPCore extends JavaPlugin {
         pm.registerEvents(restart, this);
         customItems = new me.smpcore.module.CustomItemsModule(this);
         pm.registerEvents(customItems, this);
+        enderChest = new me.smpcore.module.EnderChestModule(this);
+        pm.registerEvents(enderChest, this);
         ghastSummon = new me.smpcore.module.GhastSummonModule(this, customItems);
         pm.registerEvents(ghastSummon, this);
         bind("restart", new me.smpcore.command.RestartCommand(this));
@@ -209,6 +212,7 @@ public final class SMPCore extends JavaPlugin {
         if (restart != null) restart.onShutdown();
         if (ghastSummon != null) ghastSummon.shutdown();
         if (customItems != null) customItems.shutdown();
+        if (enderChest != null) enderChest.shutdown();
     }
 
     /** Servers upgrading from 1.1.x still have the old gray prefix saved: switch it to the new [ꜱᴍᴘ] one. */
