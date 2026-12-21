@@ -49,6 +49,10 @@ public final class CustomItemMenu extends Gui {
                             v -> num(v) + " hearts", "2 hearts per level. 4 hearts = Absorption II."),
                     new Val("absorption-seconds", Material.CLOCK, "Absorption time", 120, 10, 1, 1200, true,
                             v -> num(v) + "s", "How long the hearts last."),
+                    new Val("regeneration-level", Material.GLISTERING_MELON_SLICE, "Regeneration level", 2, 1, 0, 10, true,
+                            v -> v <= 0 ? "Off" : "Level " + num(v), "0 = no regeneration."),
+                    new Val("regeneration-seconds", Material.GHAST_TEAR, "Regeneration time", 10, 1, 1, 600, true,
+                            v -> num(v) + "s", "How long the regeneration lasts."),
                     new Val("cooldown-seconds", Material.SNOWBALL, "Cooldown", 20, 1, 0, 600, false,
                             v -> v <= 0 ? "None" : num(v) + "s", "Wait time between two heads."),
                     new Val("eat-seconds", Material.COOKED_BEEF, "Eating time", 0, 0.5, 0, 10, false,
@@ -88,7 +92,7 @@ public final class CustomItemMenu extends Gui {
 
     private List<String> about() {
         return switch (id) {
-            case CustomItemsModule.GOLDEN_HEAD -> List.of("Eat it for absorption hearts.", "Instant, with its own cooldown.");
+            case CustomItemsModule.GOLDEN_HEAD -> List.of("Eat it for absorption and regeneration.", "Instant, with its own cooldown.");
             case CustomItemsModule.FLASH_SADDLE -> List.of("Faster, higher jumps, more health.", "Normal saddles are not affected.");
             case CustomItemsModule.SUMMON_HARNESS -> List.of("Flash Harness stats, and it can", "summon a ghast (limited uses).");
             default -> List.of("For happy ghasts: faster, more", "health, less damage taken.");

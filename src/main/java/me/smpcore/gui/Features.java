@@ -200,6 +200,9 @@ public final class Features {
                 new Feature(Category.UTIL, Material.SOUL_LANTERN, "Death Effects", "", null, null, deathEffects(plugin)),
                 new Feature(Category.WORLD, Material.COMPASS, "Random TP", "New players glide down to a random spot.", "random-tp.enabled",
                         (p, back) -> new Menus.RandomTp(plugin, p, back).open()),
+                new Feature(Category.UTIL, Material.ENDER_CHEST, "Double Ender Chest", "54-slot ender chest. Left click switches single / double.", "enderchest.enabled",
+                        (p, back) -> plugin.enderChest.toggleSize(p))
+                        .hint("/smp echest size [double|single]|Switch size (asks to confirm)", "Single|extra rows are hidden, never deleted"),
                 new Feature(Category.UTIL, Material.EMERALD, "Insta Restock", "Villagers and wandering traders restock instantly.", "instarestock.enabled", null),
                 sw(Category.UTIL, Material.ANVIL, "No \"Too Expensive\"", "Removes the anvil level cap.", "anvil-no-limit"),
                 sw(Category.UTIL, Material.NOTE_BLOCK, "Kill Sound", "Killers hear a sound on every player kill.", "kill-sound"),
