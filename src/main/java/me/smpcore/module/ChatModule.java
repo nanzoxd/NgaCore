@@ -238,7 +238,7 @@ public final class ChatModule implements Listener {
         if (!safe()) e.message(msg);
 
         if (!safe() && c().getBoolean("chat.format.enabled", true)) {
-            String fmt = c().getString("chat.format.text", "<phead><teamtag><gray><player><chatsuffix> : <white><message>");
+            String fmt = c().getString("chat.format.text", "<phead><teamtag><gradient:#CECECE:#E1E1E1:#CECECE><player></gradient><chatsuffix> : <white><message>");
             // The line is the same for every viewer, so it is built once (not once per viewer) and can never throw:
             // if anything in the fancy format fails, the player still gets a plain "name : message" line.
             final java.util.concurrent.atomic.AtomicReference<Component> built = new java.util.concurrent.atomic.AtomicReference<>();

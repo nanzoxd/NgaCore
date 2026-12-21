@@ -234,6 +234,8 @@ public final class CustomItemsModule implements Listener {
         var c = plugin.getConfig();
         int hearts = Math.max(0, Math.min(40, c.getInt(ROOT + GOLDEN_HEAD + ".absorption-hearts", 4)));
         int seconds = Math.max(1, c.getInt(ROOT + GOLDEN_HEAD + ".absorption-seconds", 120));
+        int regenLevel = Math.max(0, Math.min(10, c.getInt(ROOT + GOLDEN_HEAD + ".regeneration-level", 2)));
+        int regenSeconds = Math.max(1, c.getInt(ROOT + GOLDEN_HEAD + ".regeneration-seconds", 10));
         double cooldown = Math.max(0, c.getDouble(ROOT + GOLDEN_HEAD + ".cooldown-seconds", 20));
         double eat = Math.max(0, c.getDouble(ROOT + GOLDEN_HEAD + ".eat-seconds", 0));
 
@@ -241,13 +243,16 @@ public final class CustomItemsModule implements Listener {
 
         // eaten like food; 0 seconds = instant. The effects are part of the item, like a vanilla golden apple.
         List<ConsumeEffect> effects = new ArrayList<>();
+        List<PotionEffect> potion = new ArrayList<>();
         if (hearts > 0) {
             // Absorption gives 2 hearts per level: 4 hearts = amplifier 1 (Absorption II)
             int amp = Math.max(0, hearts / 2 - 1);
-            List<PotionEffect> potion = new ArrayList<>();
             potion.add(new PotionEffect(PotionEffectType.ABSORPTION, seconds * 20, amp));
-            effects.add(ConsumeEffect.applyStatusEffects(potion, 1.0f));
         }
+        if (regenLevel > 0) {
+            potion.add(new PotionEffect(PotionEffectType.REGENERATION, regenSeconds * 20, regenLevel - 1));
+        }
+        if (!potion.isEmpty()) effects.add(ConsumeEffect.applyStatusEffects(potion, 1.0f));
         item.setData(DataComponentTypes.CONSUMABLE, Consumable.consumable()
                 .consumeSeconds((float) eat)
                 .addEffects(effects)
@@ -279,6 +284,7 @@ public final class CustomItemsModule implements Listener {
         lore.add(header("Abilities"));
         lore.add(stat(AMBER, DOT, "Eating", eat <= 0 ? "Instant" : fmt(eat) + "s"));
         if (hearts > 0) lore.add(stat(ROSE, DOT, "Absorption", "+" + hearts + " hearts for " + seconds + "s"));
+        if (regenLevel > 0) lore.add(stat(ROSE, DOT, "Regeneration", "level " + regenLevel + " for " + regenSeconds + "s"));
         if (cooldown > 0) lore.add(stat(CYAN, DOT, "Cooldown", fmt(cooldown) + "s"));
         meta.lore(lore);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);

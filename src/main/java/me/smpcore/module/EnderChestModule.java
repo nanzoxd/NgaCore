@@ -64,7 +64,6 @@ public final class EnderChestModule implements Listener {
 
     public static final int LARGE = 54;
     public static final int SMALL = 27;
-    private static final String PERM = "smpcore.echest.admin";
     private static final long CONFIRM_MS = 60_000L;
     private static final UUID CONSOLE = new UUID(0L, 0L);
 
@@ -76,14 +75,11 @@ public final class EnderChestModule implements Listener {
     private final Map<UUID, Pending> pending = new HashMap<>();
     private final BukkitTask watcher;
     private final BukkitTask autosave;
-    private final Cmd command;
 
     public EnderChestModule(SMPCore plugin) {
         this.plugin = plugin;
         this.dir = new File(plugin.getDataFolder(), "enderchests");
         this.backups = new File(dir, "backups");
-        this.command = new Cmd();
-        plugin.getServer().getCommandMap().register("smpcore", command);
         // closes chests whose block is gone or too far away
         this.watcher = Bukkit.getScheduler().runTaskTimer(plugin, this::watch, 20L, 10L);
         // open chests are written to disk every 30 seconds, so a crash loses at most that much
@@ -96,11 +92,6 @@ public final class EnderChestModule implements Listener {
         for (Player p : new ArrayList<>(Bukkit.getOnlinePlayers())) {
             InventoryHolder h = p.getOpenInventory().getTopInventory().getHolder();
             if (h instanceof EcHolder || h instanceof ConfirmHolder) p.closeInventory();   // saves
-        }
-        try {
-            command.unregister(plugin.getServer().getCommandMap());
-        } catch (Throwable ignored) {
-            // not important
         }
     }
 
@@ -446,15 +437,15 @@ public final class EnderChestModule implements Listener {
         send(s, "<#FFB347>Switch ender chests to <#F2F4F8>" + to + "<#FFB347>?");
         s.sendMessage(Theme.MM.deserialize("<#9babc7>" + effect(p)));
         s.sendMessage(Theme.MM.deserialize("<#9babc7>A backup of every chest is made first.  "
-                + "<click:run_command:/echest confirm><hover:show_text:'Switch now'><#5EEAA0><bold>[CONFIRM]</bold></hover></click>  "
-                + "<click:run_command:/echest cancel><hover:show_text:'Keep the current size'><#FF6B81><bold>[CANCEL]</bold></hover></click>"
+                + "<click:run_command:/smp echest confirm><hover:show_text:'Switch now'><#5EEAA0><bold>[CONFIRM]</bold></hover></click>  "
+                + "<click:run_command:/smp echest cancel><hover:show_text:'Keep the current size'><#FF6B81><bold>[CANCEL]</bold></hover></click>"
                 + "  <#9babc7>(or use the menu, expires in 60s)"));
     }
 
     private void confirm(CommandSender s) {
         Pending p = pending.remove(key(s));
         if (p == null || p.expires() < System.currentTimeMillis()) {
-            send(s, "<#FF6B81>Nothing to confirm. Use /echest size [double|single] first.");
+            send(s, "<#FF6B81>Nothing to confirm. Use /smp echest size [double|single] first.");
             return;
         }
         if (p.toDouble() == isDouble()) {
@@ -610,7 +601,44 @@ public final class EnderChestModule implements Listener {
         });
     }
 
-    // ------------------------------------------------------------------ holders and command
+    // ------------------------------------------------------------------ /smp echest and the settings menu
+
+    /** Settings menu toggle: asks to switch between single and double (confirmation menu + chat). */
+    public void toggleSize(Player p) {
+        requestSize(p, !isDouble());
+    }
+
+    /** /smp echest [status|size|confirm|cancel|import]; a holds the arguments after "echest". */
+    public void command(CommandSender s, String[] a) {
+        String sub = a.length == 0 ? "status" : a[0].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "status" -> {
+                send(s, "<#9babc7>Ender chests: <#F2F4F8>" + (enabled() ? (isDouble() ? "double (54 slots)" : "single (27 slots)") : "off (vanilla)"));
+                send(s, "<#9babc7>/smp echest size [double|single], /smp echest confirm, /smp echest cancel, /smp echest import");
+            }
+            case "size" -> {
+                if (a.length < 2) { send(s, "<#FF6B81>/smp echest size [double|single]"); return; }
+                switch (a[1].toLowerCase(Locale.ROOT)) {
+                    case "double", "large", "54" -> requestSize(s, true);
+                    case "single", "small", "27" -> requestSize(s, false);
+                    default -> send(s, "<#FF6B81>/smp echest size [double|single]");
+                }
+            }
+            case "confirm" -> confirm(s);
+            case "cancel" -> cancel(s);
+            case "import" -> importLeastie(s);
+            default -> send(s, "<#FF6B81>/smp echest [status|size|confirm|cancel|import]");
+        }
+    }
+
+    public List<String> tab(String[] a) {
+        List<String> out = new ArrayList<>();
+        if (a.length == 1) out.addAll(List.of("status", "size", "confirm", "cancel", "import"));
+        else if (a.length == 2 && a[0].equalsIgnoreCase("size")) out.addAll(List.of("double", "single"));
+        return out;
+    }
+
+    // ------------------------------------------------------------------ holders
 
     private static final class EcHolder implements InventoryHolder {
         final UUID owner;
@@ -627,50 +655,5 @@ public final class EnderChestModule implements Listener {
         }
 
         @Override public Inventory getInventory() { return inv; }
-    }
-
-    private final class Cmd extends org.bukkit.command.Command {
-        Cmd() {
-            super("echest");
-            setDescription("Double ender chest settings");
-            setUsage("/echest [status|size|confirm|cancel|import]");
-            setPermission(PERM);
-        }
-
-        @Override
-        public boolean execute(CommandSender s, String label, String[] a) {
-            if (!testPermission(s)) return true;
-            String sub = a.length == 0 ? "status" : a[0].toLowerCase(Locale.ROOT);
-            switch (sub) {
-                case "status" -> {
-                    send(s, "<#9babc7>Ender chests: <#F2F4F8>" + (enabled() ? (isDouble() ? "double (54 slots)" : "single (27 slots)") : "off (vanilla)"));
-                    send(s, "<#9babc7>/echest size [double|single], /echest confirm, /echest cancel, /echest import");
-                }
-                case "size" -> {
-                    if (a.length < 2) { send(s, "<#FF6B81>/echest size [double|single]"); return true; }
-                    switch (a[1].toLowerCase(Locale.ROOT)) {
-                        case "double", "large", "54" -> requestSize(s, true);
-                        case "single", "small", "27" -> requestSize(s, false);
-                        default -> send(s, "<#FF6B81>/echest size [double|single]");
-                    }
-                }
-                case "confirm" -> confirm(s);
-                case "cancel" -> cancel(s);
-                case "import" -> importLeastie(s);
-                default -> send(s, "<#FF6B81>" + getUsage());
-            }
-            return true;
-        }
-
-        @Override
-        public List<String> tabComplete(CommandSender s, String alias, String[] a) {
-            if (!s.hasPermission(PERM)) return List.of();
-            List<String> out = new ArrayList<>();
-            if (a.length == 1) out.addAll(List.of("status", "size", "confirm", "cancel", "import"));
-            else if (a.length == 2 && a[0].equalsIgnoreCase("size")) out.addAll(List.of("double", "single"));
-            String last = a.length == 0 ? "" : a[a.length - 1].toLowerCase(Locale.ROOT);
-            out.removeIf(x -> !x.startsWith(last));
-            return out;
-        }
     }
 }
