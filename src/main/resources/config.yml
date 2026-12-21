@@ -440,7 +440,7 @@ chat:
     # <teamtag> = what other plugins put in front of the name (Teams tag, LuckPerms prefix, ...) <chatsuffix> = after the name.
     # This is picked up automatically from every chat / team plugin, like vanilla, nothing to set up.
     # also: <prefix> <suffix> <team> (scoreboard team) and any PlaceholderAPI %placeholder%, e.g. %luckperms_prefix%
-    text: "<phead><teamtag><gradient:#C3C3C3:#E7E7E7:#C3C3C3><player></gradient><chatsuffix> : <white><message>"
+    text: "<phead><teamtag><gradient:#CECECE:#E1E1E1:#CECECE><player></gradient><chatsuffix> : <white><message>"
   cooldown: { enabled: true, seconds: 2.0 }
   duplicate: { enabled: true }
   caps: { enabled: true, min-length: 8, max-percent: 70 }
@@ -546,6 +546,8 @@ custom-items:
     enabled: true
     absorption-hearts: 4        # 2 hearts per level, so 4 hearts = Absorption II
     absorption-seconds: 120
+    regeneration-level: 2       # Regeneration level given when eaten (2 = Regeneration II). 0 = none
+    regeneration-seconds: 10
     cooldown-seconds: 20        # shown on the item like an ender pearl cooldown. 0 = none
     eat-seconds: 0              # 0 = instant
     skull-owner: golden_steve   # whose skin the head shows (empty = plain head)
@@ -802,11 +804,11 @@ restart:
 
 # ── Double ender chest (from LeastieEchest) ───────────────────
 # Every player has 54 stored slots. "double: false" only HIDES the lower 27: those items are kept and show up again when
-# you switch back to double, nothing is deleted. Change the size with /echest size <double|single>: it asks for a
-# confirmation (menu or chat button) and makes a backup of every chest in plugins/SMPCore/enderchests/backups first.
+# you switch back to double, nothing is deleted. Change the size with /smp echest size [double|single] or the toggle in
+# the /smp menu (Util > Double Ender Chest): it asks for a confirmation (menu or chat button) and makes a backup of every chest in plugins/SMPCore/enderchests/backups first.
 # Items in the old vanilla ender chest move into the new storage the first time the player opens it.
-# /echest import copies the chests of an existing LeastieEchest (plugins/LeastieEchest/echests.db), never overwriting
-# a chest that already exists. Admin permission: smpcore.echest.admin
+# /smp echest import copies the chests of an existing LeastieEchest (plugins/LeastieEchest/echests.db), never overwriting
+# a chest that already exists. Needs the same permission as /smp (smpcore.admin).
 enderchest:
   enabled: true
   double: true
