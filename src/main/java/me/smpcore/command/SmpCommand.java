@@ -42,6 +42,7 @@ public final class SmpCommand implements TabExecutor {
             case "safezone" -> safezone(s, a);
             case "modprobe" -> modprobe(s, a);
             case "item" -> customItem(s, a);
+            case "echest" -> plugin.enderChest.command(s, java.util.Arrays.copyOfRange(a, 1, a.length));
             case "deatheffect" -> {
                 if (!(s instanceof Player pl)) {
                     Msg.send(s, "Players only.");
@@ -369,7 +370,8 @@ public final class SmpCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("menu", "reload", "itemban", "grace", "whitelist", "spawn", "rtp", "combat", "safezone", "itemlimit", "maintenance", "deatheffect", "modprobe", "item"));
+        if (a.length == 1) out.addAll(List.of("menu", "reload", "itemban", "grace", "whitelist", "spawn", "rtp", "combat", "safezone", "itemlimit", "maintenance", "deatheffect", "modprobe", "item", "echest"));
+        else if (a.length >= 2 && a[0].equalsIgnoreCase("echest")) out.addAll(plugin.enderChest.tab(java.util.Arrays.copyOfRange(a, 1, a.length)));
         else if (a.length == 2 && a[0].equalsIgnoreCase("item")) out.addAll(List.of("give", "refresh"));
         else if (a.length == 3 && a[0].equalsIgnoreCase("item") && a[1].equalsIgnoreCase("give")) out.addAll(List.of("golden_head", "flash_saddle", "flash_harness", "summon_harness"));
         else if (a.length == 4 && a[0].equalsIgnoreCase("item") && a[1].equalsIgnoreCase("give")) org.bukkit.Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
